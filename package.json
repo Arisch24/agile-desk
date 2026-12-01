@@ -1,0 +1,24 @@
+{
+  "name": "agile-desk",
+  "version": "1.0.0",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arisch24/agile-desk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Arisch24/agile-desk/issues"
+  },
+  "homepage": "https://github.com/Arisch24/agile-desk#readme",
+  "private": true,
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1"
+  }
+}
