@@ -4,9 +4,23 @@
 
 When reporting information to me, be extremely concise and sacrifice grammar for sake of concision.
 
-No application code yet. The architecture below is what was agreed for the MVP; update this file (and add build/test commands) once the scaffold exists.
+Walking skeleton is in place (#1): health endpoint, generated TS types, one prod image, CI.
 
-## Planned architecture
+## Commands
+
+Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
+
+- DB: `docker compose up -d` (Ollama only via `--profile ai`)
+- API: `dotnet watch --project backend/AgileDesk.Api` (http://localhost:5080)
+- Web: `pnpm -C frontend dev` (http://localhost:5173, proxies `/api`, `/hubs`)
+- Backend tests: `dotnet test backend/AgileDesk.slnx`; one: `dotnet test backend/AgileDesk.slnx --filter "FullyQualifiedName~Health"`
+- Frontend: `pnpm -C frontend test` (one: `pnpm -C frontend test -- -t "<name>"`), `pnpm -C frontend lint`, `pnpm -C frontend build`
+- API types: any `dotnet build` rewrites `openapi/AgileDesk.Api.json`; then `pnpm -C frontend gen:api`. Commit both (CI fails on a stale diff).
+- Prod image: `docker build -t agile-desk .`
+
+Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.
+
+## Architecture
 
 AI support help desk, portfolio project. Monorepo, shipped as **one Docker image on one host**:
 
