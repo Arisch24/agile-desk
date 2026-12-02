@@ -1,1 +1,15 @@
 node_modules
+
+# .NET
+bin/
+obj/
+*.user
+
+# Frontend build output (served from the API)
+frontend/dist/
+backend/AgileDesk.Api/wwwroot/
+
+# Secrets (only .env.example is committed)
+.env
+.env.*
+!.env.example
