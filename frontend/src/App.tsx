@@ -2,9 +2,11 @@ import { Navigate, Route, Routes } from "react-router";
 import Layout from "./Layout";
 import RequireRole from "./RequireRole";
 import { homeFor, useMe } from "./auth";
+import AgentTicketPage from "./pages/AgentTicketPage";
 import Login from "./pages/Login";
 import MyTickets from "./pages/MyTickets";
 import NewTicket from "./pages/NewTicket";
+import Queue from "./pages/Queue";
 import Signup from "./pages/Signup";
 import TicketPage from "./pages/TicketPage";
 
@@ -27,7 +29,8 @@ export default function App() {
           <Route path="tickets/:id" element={<TicketPage />} />
         </Route>
         <Route element={<RequireRole roles={["Agent", "Admin"]} />}>
-          <Route path="queue" element={<p>Queue (coming in #5)</p>} />
+          <Route path="queue" element={<Queue />} />
+          <Route path="queue/:id" element={<AgentTicketPage />} />
         </Route>
       </Route>
     </Routes>

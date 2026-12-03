@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             t.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             t.HasIndex(x => new { x.CustomerId, x.UpdatedAt });
+            t.HasIndex(x => new { x.Status, x.CreatedAt }); // default Queue query
         });
         builder.Entity<Message>(m =>
         {
