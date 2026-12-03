@@ -5,7 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AgileDesk.Api.Tests;
 
-public class HealthTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[Collection("api")]
+public class HealthTests(ApiFactory factory)
 {
     [Fact]
     public async Task Health_reports_database_reachable()

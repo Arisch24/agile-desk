@@ -1,4 +1,7 @@
+using System.Threading.RateLimiting;
 using AgileDesk.Api;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -9,6 +12,48 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
 builder.Services.AddHostedService<MigrationService>();
+builder.Services.AddValidation();
+
+builder.Services.AddDataProtection().SetApplicationName("AgileDesk").PersistKeysToDbContext<AppDbContext>();
+builder.Services
+    .AddIdentityCore<AppUser>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        o.Password.RequiredLength = 8;
+        o.Password.RequireNonAlphanumeric = false;
+    })
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    // An API never redirects to a login page: 401 = not logged in, 403 = wrong Role.
+    o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Policies.Customer, p => p.RequireRole(Roles.Customer))
+    .AddPolicy(Policies.Agent, p => p.RequireRole(Roles.Agent, Roles.Admin))
+    .AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin));
+
+// Slows brute force and signup spam on the public demo.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimit:AuthPerMinute", 20),
+            Window = TimeSpan.FromMinutes(1),
+        }));
+});
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
 var app = builder.Build();
@@ -21,8 +66,12 @@ if (app.Environment.IsDevelopment())
 // Production serves the built SPA from wwwroot, same-origin with the API.
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 var api = app.MapGroup("/api");
+api.MapAuth();
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {
     var report = await health.CheckHealthAsync(ct);

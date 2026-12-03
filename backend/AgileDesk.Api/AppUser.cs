@@ -1,0 +1,28 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace AgileDesk.Api;
+
+public class AppUser : IdentityUser
+{
+    public string DisplayName { get; set; } = "";
+
+    // Seeded public demo account. Demo staff only ever see demo Customers' Tickets.
+    public bool IsDemo { get; set; }
+}
+
+public static class Roles
+{
+    public const string Customer = "Customer";
+    public const string Agent = "Agent";
+    public const string Admin = "Admin";
+
+    public static readonly string[] All = [Customer, Agent, Admin];
+}
+
+public static class Policies
+{
+    public const string Customer = "Customer";
+    // An Admin is an Agent, so this policy admits both.
+    public const string Agent = "Agent";
+    public const string Admin = "Admin";
+}

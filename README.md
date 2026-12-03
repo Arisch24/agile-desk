@@ -18,6 +18,15 @@ dotnet watch --project backend/AgileDesk.Api   # API on :5080
 pnpm -C frontend dev                       # UI on :5173
 ```
 
+The login page lists public demo accounts for each Role (Customer, Agent, Admin) with one-click sign-in; they are seeded on startup. Or sign up as a Customer. To also get your own private Admin, set secrets before starting the API:
+
+```sh
+dotnet user-secrets set "Seed:AdminEmail" you@example.com --project backend/AgileDesk.Api
+dotnet user-secrets set "Seed:AdminPassword" '<8+ chars, upper, lower, digit>' --project backend/AgileDesk.Api
+```
+
+In production set `Seed__AdminEmail` / `Seed__AdminPassword` in the Render dashboard.
+
 Open http://localhost:5173. It should show "API healthy · DB ok".
 
 ## API types

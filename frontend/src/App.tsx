@@ -1,23 +1,31 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api/client";
+import { Navigate, Route, Routes } from "react-router";
+import { PageLoading } from "./components/PageLoading";
+import Layout from "./Layout";
+import RequireRole from "./RequireRole";
+import { homeFor, useMe } from "./auth";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+
+function Home() {
+  const me = useMe();
+  if (me.isPending) return <PageLoading />;
+  return <Navigate to={me.data ? homeFor(me.data.role) : "/login"} replace />;
+}
 
 export default function App() {
-  const health = useQuery({
-    queryKey: ["health"],
-    queryFn: async () => {
-      const { data } = await api.GET("/api/health");
-      if (!data) throw new Error("API unreachable");
-      return data;
-    },
-    retry: false,
-  });
-
-  if (health.isPending) return <p>Checking API…</p>;
-  if (health.isError) return <p>API unreachable</p>;
   return (
-    <p>
-      API {health.data.status === "Healthy" ? "healthy" : "unhealthy"} · DB{" "}
-      {health.data.database ? "ok" : "down"}
-    </p>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="login" element={<Login />} />
+        <Route path="signup" element={<Signup />} />
+        <Route element={<RequireRole roles={["Customer"]} />}>
+          <Route path="tickets" element={<p>My Tickets (coming in #4)</p>} />
+        </Route>
+        <Route element={<RequireRole roles={["Agent", "Admin"]} />}>
+          <Route path="queue" element={<p>Queue (coming in #5)</p>} />
+        </Route>
+      </Route>
+    </Routes>
   );
 }
