@@ -17,7 +17,9 @@ public static class AuthEndpoints
 {
     public static void MapAuth(this RouteGroupBuilder api)
     {
-        var auth = api.MapGroup("/auth").RequireRateLimiting("auth");
+        // Only the endpoints that take credentials are rate limited. /me, /demo-accounts and /logout are hit by
+        // normal page loads and must never burn the brute-force budget (a 429 there broke login and the demo list).
+        var auth = api.MapGroup("/auth");
 
         // Customer only: there is no way to register as Agent or Admin.
         auth.MapPost("/register", async (
@@ -38,7 +40,7 @@ public static class AuthEndpoints
             await users.AddToRoleAsync(user, Roles.Customer);
             await signIn.SignInAsync(user, isPersistent: true);
             return Results.Ok(new MeResponse(user.Id, email, name, Roles.Customer));
-        }).Produces<MeResponse>().ProducesValidationProblem();
+        }).Produces<MeResponse>().ProducesValidationProblem().RequireRateLimiting("auth");
 
         // Same 401 for bad credentials and lockout: no account enumeration.
         auth.MapPost("/login", async (LoginRequest req, SignInManager<AppUser> signIn) =>
@@ -48,7 +50,7 @@ public static class AuthEndpoints
             return result.Succeeded
                 ? Results.NoContent()
                 : Results.Problem("Invalid email or password.", statusCode: StatusCodes.Status401Unauthorized);
-        }).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status401Unauthorized);
+        }).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status401Unauthorized).RequireRateLimiting("auth");
 
         auth.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
         {

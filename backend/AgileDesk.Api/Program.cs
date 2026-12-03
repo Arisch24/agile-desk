@@ -46,6 +46,10 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // A body, so clients can show why instead of seeing an empty response.
+    o.OnRejected = (ctx, _) => new ValueTask(Results.Problem(
+        detail: "Too many attempts. Wait a minute and try again.",
+        statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(ctx.HttpContext));
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
