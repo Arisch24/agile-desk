@@ -4,8 +4,14 @@ using Testcontainers.PostgreSql;
 
 namespace AgileDesk.Api.Tests;
 
+[CollectionDefinition("api")]
+public class ApiCollection : ICollectionFixture<ApiFactory>;
+
 public class ApiFactory : WebApplicationFactory<Program>
 {
+    public const string AdminEmail = "admin@test.example";
+    public const string AdminPassword = "AdminTest123";
+
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
 
     // Started synchronously: xunit v2's IAsyncLifetime clashes with WebApplicationFactory's ValueTask DisposeAsync.
@@ -15,6 +21,9 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Seed:AdminEmail", AdminEmail);
+        builder.UseSetting("Seed:AdminPassword", AdminPassword);
+        builder.UseSetting("RateLimit:AuthPerMinute", "1000");
     }
 
     protected override void Dispose(bool disposing)

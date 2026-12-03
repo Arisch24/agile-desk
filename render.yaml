@@ -20,3 +20,8 @@ services:
       # Neon direct connection string in Npgsql form; set in the dashboard, never committed.
       - key: ConnectionStrings__Default
         sync: false
+      # Admin account seeded on startup; set both in the dashboard.
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false

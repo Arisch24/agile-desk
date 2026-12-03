@@ -1,0 +1,45 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace AgileDesk.Api;
+
+public static class Seeder
+{
+    // Idempotent: creates missing Roles and accounts, never resets an existing account.
+    public static async Task SeedAsync(
+        UserManager<AppUser> users, RoleManager<IdentityRole> roles, IConfiguration config, ILogger logger)
+    {
+        foreach (var role in Roles.All)
+            if (!await roles.RoleExistsAsync(role))
+                Check(await roles.CreateAsync(new IdentityRole(role)));
+
+        var adminEmail = config["Seed:AdminEmail"];
+        var adminPassword = config["Seed:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
+            logger.LogWarning("Seed:AdminEmail / Seed:AdminPassword not set; no Admin seeded.");
+        else
+            await EnsureAsync(users, adminEmail, adminPassword, "Admin", Roles.Admin);
+
+        // Public on purpose: the login page shows these credentials.
+        var agentEmail = config["Seed:DemoAgentEmail"];
+        var agentPassword = config["Seed:DemoAgentPassword"];
+        if (!string.IsNullOrWhiteSpace(agentEmail) && !string.IsNullOrWhiteSpace(agentPassword))
+            await EnsureAsync(users, agentEmail, agentPassword, "Demo Agent", Roles.Agent);
+    }
+
+    private static async Task EnsureAsync(
+        UserManager<AppUser> users, string email, string password, string displayName, string role)
+    {
+        if (await users.FindByEmailAsync(email) is not null) return;
+
+        var user = new AppUser { UserName = email, Email = email, DisplayName = displayName };
+        Check(await users.CreateAsync(user, password));
+        Check(await users.AddToRoleAsync(user, role));
+    }
+
+    private static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new InvalidOperationException(
+                "Seeding failed: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+    }
+}

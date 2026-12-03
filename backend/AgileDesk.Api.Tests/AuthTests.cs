@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AgileDesk.Api.Tests;
+
+[Collection("api")]
+public class AuthTests(ApiFactory factory)
+{
+    private const string Password = "Passw0rdTest";
+
+    private static string NewEmail() => $"{Guid.NewGuid():N}@test.example";
+
+    private static Task<HttpResponseMessage> Register(HttpClient c, string email, string password = Password, string name = "Pat") =>
+        c.PostAsJsonAsync("/api/auth/register", new { email, password, displayName = name });
+
+    private static Task<HttpResponseMessage> Login(HttpClient c, string email, string password) =>
+        c.PostAsJsonAsync("/api/auth/login", new { email, password });
+
+    [Fact]
+    public async Task Register_signs_in_a_Customer()
+    {
+        var client = factory.CreateClient();
+        var email = NewEmail();
+
+        Assert.Equal(HttpStatusCode.OK, (await Register(client, email)).StatusCode);
+
+        var me = await client.GetFromJsonAsync<MeResponse>("/api/auth/me");
+        Assert.Equal(new MeResponse(me!.Id, email, "Pat", "Customer"), me);
+    }
+
+    [Fact]
+    public async Task Duplicate_email_is_400()
+    {
+        var email = NewEmail();
+        await Register(factory.CreateClient(), email);
+
+        var again = await Register(factory.CreateClient(), email);
+
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Weak_password_and_blank_name_are_400()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Register(factory.CreateClient(), NewEmail(), "short")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Register(factory.CreateClient(), NewEmail(), name: "   ")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_wrong_password_is_401_and_correct_password_sets_cookie()
+    {
+        var email = NewEmail();
+        await Register(factory.CreateClient(), email);
+        var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, email, "Wrong-Pass-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Login(client, email, Password)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_me_is_401_not_a_redirect()
+    {
+        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_clears_the_session()
+    {
+        var client = factory.CreateClient();
+        await Register(client, NewEmail());
+
+        await client.PostAsync("/api/auth/logout", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Repeated_bad_logins_lock_the_account_out_with_the_same_401()
+    {
+        var email = NewEmail();
+        await Register(factory.CreateClient(), email);
+        var client = factory.CreateClient();
+
+        for (var i = 0; i < 5; i++) await Login(client, email, "Wrong-Pass-1");
+
+        // Locked out: even the correct password is refused, with the same status as a bad one.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, email, Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Demo_Agent_is_seeded_and_its_credentials_are_public()
+    {
+        var client = factory.CreateClient();
+        var demo = await client.GetFromJsonAsync<DemoLoginResponse>("/api/auth/demo-login");
+
+        await Login(client, demo!.Email, demo.Password);
+
+        Assert.Equal("Agent", (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.Role);
+    }
+
+    [Fact]
+    public async Task Admin_is_seeded_from_config()
+    {
+        var client = factory.CreateClient();
+
+        await Login(client, ApiFactory.AdminEmail, ApiFactory.AdminPassword);
+
+        Assert.Equal("Admin", (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.Role);
+    }
+
+    [Fact]
+    public async Task Missing_Admin_config_seeds_no_Admin_and_does_not_throw()
+    {
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var before = (await users.GetUsersInRoleAsync("Admin")).Count;
+        var config = new ConfigurationBuilder().Build();
+
+        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), config, NullLogger.Instance);
+
+        Assert.Equal(before, (await users.GetUsersInRoleAsync("Admin")).Count);
+    }
+}
