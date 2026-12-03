@@ -10,9 +10,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     // Persisted so cookies survive restarts and sleeps (Render free tier).
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Message> Messages => Set<Message>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<AppUser>().Property(u => u.DisplayName).HasMaxLength(100);
+
+        // Accounts are deactivated, never deleted, so Tickets and Messages never lose their author.
+        builder.Entity<Ticket>(t =>
+        {
+            t.Property(x => x.Subject).HasMaxLength(200);
+            t.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            t.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            t.HasIndex(x => new { x.CustomerId, x.UpdatedAt });
+        });
+        builder.Entity<Message>(m =>
+        {
+            m.Property(x => x.Body).HasMaxLength(5000);
+            m.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            m.HasOne(x => x.Ticket).WithMany(x => x.Messages).HasForeignKey(x => x.TicketId);
+            m.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }

@@ -72,6 +72,7 @@ app.UseAuthorization();
 
 var api = app.MapGroup("/api");
 api.MapAuth();
+api.MapTickets();
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {
     var report = await health.CheckHealthAsync(ct);

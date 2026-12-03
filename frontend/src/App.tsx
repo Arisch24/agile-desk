@@ -3,7 +3,10 @@ import Layout from "./Layout";
 import RequireRole from "./RequireRole";
 import { homeFor, useMe } from "./auth";
 import Login from "./pages/Login";
+import MyTickets from "./pages/MyTickets";
+import NewTicket from "./pages/NewTicket";
 import Signup from "./pages/Signup";
+import TicketPage from "./pages/TicketPage";
 
 function Home() {
   const me = useMe();
@@ -19,7 +22,9 @@ export default function App() {
         <Route path="login" element={<Login />} />
         <Route path="signup" element={<Signup />} />
         <Route element={<RequireRole roles={["Customer"]} />}>
-          <Route path="tickets" element={<p>My Tickets (coming in #4)</p>} />
+          <Route path="tickets" element={<MyTickets />} />
+          <Route path="tickets/new" element={<NewTicket />} />
+          <Route path="tickets/:id" element={<TicketPage />} />
         </Route>
         <Route element={<RequireRole roles={["Agent", "Admin"]} />}>
           <Route path="queue" element={<p>Queue (coming in #5)</p>} />
