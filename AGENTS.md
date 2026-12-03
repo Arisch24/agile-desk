@@ -22,6 +22,11 @@ Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
 
 Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.
 
+## Conventions
+
+- Conventional Commits for commit messages and PR titles: `type(scope): description` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`), lowercase, imperative, no trailing period. Use `!` or a `BREAKING CHANGE:` footer for breaking changes.
+- Link issues with closing keywords (`Closes #N`) in the PR body, only when merging really finishes the issue.
+
 ## Architecture
 
 AI support help desk, portfolio project. Monorepo, shipped as **one Docker image on one host**:
