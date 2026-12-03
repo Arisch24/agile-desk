@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AgileDesk.Api;
@@ -20,12 +18,11 @@ public static class AgentEndpoints
 {
     public static void MapAgent(this RouteGroupBuilder api)
     {
-        // Agent policy admits Agents and Admins. Single organization: every Agent sees every Ticket,
-        // except the public demo accounts (shared credentials), which only see demo Customers' Tickets.
+        // Agent policy admits Agents and Admins. Single organization: every Agent sees every Ticket.
         var tickets = api.MapGroup("/agent/tickets").RequireAuthorization(Policies.Agent);
 
         // shortcut: unpaged; add paging when the Queue plausibly exceeds a few hundred Tickets.
-        tickets.MapGet("/", async (string? status, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        tickets.MapGet("/", async (string? status, AppDbContext db) =>
         {
             status ??= "Open";
             var all = status.Equals("All", StringComparison.OrdinalIgnoreCase);
@@ -36,9 +33,7 @@ public static class AgentEndpoints
                 });
             var wanted = all ? (TicketStatus?)null : Enum.Parse<TicketStatus>(status, ignoreCase: true);
 
-            var demoCaller = await IsDemoCaller(principal, users);
             var queue = await db.Tickets
-                .Where(t => !demoCaller || t.Customer.IsDemo)
                 .Where(t => wanted == null || t.Status == wanted)
                 .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
                 .Select(t => new AgentTicketSummary(t.Id, t.Subject, t.Status, t.Customer.DisplayName, t.CreatedAt))
@@ -46,12 +41,10 @@ public static class AgentEndpoints
             return Results.Ok(queue);
         }).Produces<List<AgentTicketSummary>>().ProducesValidationProblem();
 
-        tickets.MapGet("/{id:int}", async (int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        tickets.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
-            var demoCaller = await IsDemoCaller(principal, users);
-            // 404 for a real Customer's Ticket seen from a demo account: don't reveal it exists.
             var detail = await db.Tickets
-                .Where(t => t.Id == id && (!demoCaller || t.Customer.IsDemo))
+                .Where(t => t.Id == id)
                 .Select(t => new AgentTicketDetail(
                     t.Id, t.Subject, t.Status, t.CreatedAt, t.UpdatedAt,
                     new AgentCustomer(t.Customer.DisplayName, t.Customer.Email!),
@@ -63,7 +56,4 @@ public static class AgentEndpoints
             return detail is null ? Results.Problem(statusCode: StatusCodes.Status404NotFound) : Results.Ok(detail);
         }).Produces<AgentTicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
     }
-
-    private static async Task<bool> IsDemoCaller(ClaimsPrincipal principal, UserManager<AppUser> users) =>
-        (await users.GetUserAsync(principal))?.IsDemo == true;
 }
