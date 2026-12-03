@@ -5,6 +5,9 @@ namespace AgileDesk.Api;
 public class AppUser : IdentityUser
 {
     public string DisplayName { get; set; } = "";
+
+    // Seeded public demo account. Demo staff only ever see demo Customers' Tickets.
+    public bool IsDemo { get; set; }
 }
 
 public static class Roles

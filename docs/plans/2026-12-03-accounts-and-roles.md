@@ -71,3 +71,5 @@ Depends on #2's `MigrateOnStartup` hosted service (seeding runs right after migr
 ## Revision: demo account per Role
 
 The single demo Agent became one public demo account per Role (Customer, Agent, Admin), configured in `Seed:DemoAccounts` and seeded at startup. `GET /api/auth/demo-login` became `GET /api/auth/demo-accounts` (a list), and the login page offers one-click sign-in per account. The real Admin stays separate and secret-backed.
+
+Demo accounts carry an `IsDemo` flag (migration `DemoFlag`) and `Demo:Enabled` gates both seeding and `GET /api/auth/demo-accounts`. Accounts seeded earlier are marked on the next startup.

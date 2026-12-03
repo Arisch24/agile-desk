@@ -135,4 +135,36 @@ public class AuthTests(ApiFactory factory)
 
         Assert.Equal(before, (await users.GetUsersInRoleAsync("Admin")).Count);
     }
+
+    [Fact]
+    public async Task Demo_accounts_are_flagged_demo_and_the_real_Admin_is_not()
+    {
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+
+        Assert.True((await users.FindByEmailAsync("demo-agent@agiledesk.example"))!.IsDemo);
+        Assert.False((await users.FindByEmailAsync(ApiFactory.AdminEmail))!.IsDemo);
+    }
+
+    [Fact]
+    public async Task Demo_disabled_lists_no_accounts_and_seeds_none()
+    {
+        var disabled = factory.WithWebHostBuilder(b => b.UseSetting("Demo:Enabled", "false"));
+        var accounts = await disabled.CreateClient().GetFromJsonAsync<List<DemoAccount>>("/api/auth/demo-accounts");
+        Assert.Empty(accounts!);
+
+        using var scope = factory.Services.CreateScope();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Seed:DemoAccounts:0:Role"] = "Agent",
+            ["Seed:DemoAccounts:0:DisplayName"] = "Should Not Exist",
+            ["Seed:DemoAccounts:0:Email"] = "should-not-exist@test.example",
+            ["Seed:DemoAccounts:0:Password"] = "Passw0rdTest",
+        }).Build(); // Demo:Enabled unset = off
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+
+        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), config, NullLogger.Instance);
+
+        Assert.Null(await users.FindByEmailAsync("should-not-exist@test.example"));
+    }
 }

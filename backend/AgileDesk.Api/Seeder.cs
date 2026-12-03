@@ -10,8 +10,11 @@ public class DemoAccount
     public string Email { get; set; } = "";
     public string Password { get; set; } = "";
 
+    // Demo:Enabled gates seeding and the public list: on for the public demo, off for any real deployment.
     public static List<DemoAccount> FromConfig(IConfiguration config) =>
-        config.GetSection("Seed:DemoAccounts").Get<List<DemoAccount>>() ?? [];
+        config.GetValue<bool>("Demo:Enabled")
+            ? config.GetSection("Seed:DemoAccounts").Get<List<DemoAccount>>() ?? []
+            : [];
 }
 
 public static class Seeder
@@ -29,20 +32,30 @@ public static class Seeder
         if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
             logger.LogWarning("Seed:AdminEmail / Seed:AdminPassword not set; no Admin seeded.");
         else
-            await EnsureAsync(users, adminEmail, adminPassword, "Admin", Roles.Admin);
+            await EnsureAsync(users, adminEmail, adminPassword, "Admin", Roles.Admin, isDemo: false);
 
         // Public on purpose: the login page lists these so anyone can try each Role.
         foreach (var demo in DemoAccount.FromConfig(config))
-            await EnsureAsync(users, demo.Email, demo.Password, demo.DisplayName, demo.Role);
+            await EnsureAsync(users, demo.Email, demo.Password, demo.DisplayName, demo.Role, isDemo: true);
     }
 
     private static async Task EnsureAsync(
-        UserManager<AppUser> users, string email, string password, string displayName, string role)
+        UserManager<AppUser> users, string email, string password, string displayName, string role, bool isDemo)
     {
-        if (await users.FindByEmailAsync(email) is not null) return;
         if (!Roles.All.Contains(role)) throw new InvalidOperationException($"Unknown Role '{role}' in seed config.");
 
-        var user = new AppUser { UserName = email, Email = email, DisplayName = displayName };
+        if (await users.FindByEmailAsync(email) is { } existing)
+        {
+            // Accounts seeded before the flag existed: mark them, never reset anything else.
+            if (isDemo && !existing.IsDemo)
+            {
+                existing.IsDemo = true;
+                Check(await users.UpdateAsync(existing));
+            }
+            return;
+        }
+
+        var user = new AppUser { UserName = email, Email = email, DisplayName = displayName, IsDemo = isDemo };
         Check(await users.CreateAsync(user, password));
         Check(await users.AddToRoleAsync(user, role));
     }
