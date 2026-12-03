@@ -17,6 +17,8 @@ Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
 - Frontend: `pnpm -C frontend test` (one: `pnpm -C frontend test -- -t "<name>"`), `pnpm -C frontend lint`, `pnpm -C frontend build`
 - API types: any `dotnet build` rewrites `openapi/AgileDesk.Api.json`; then `pnpm -C frontend gen:api`. Commit both (CI fails on a stale diff).
 - Prod image: `docker build -t agile-desk .`
+- Migrations: `dotnet ef migrations add <Name> --project backend/AgileDesk.Api` (tool restored by `dotnet tool restore`; run with `ASPNETCORE_ENVIRONMENT=Development`). Applied on startup only when `Database__MigrateOnStartup=true` (set in launchSettings, tests, Render); off by default so `dotnet build` stays DB-free.
+- Deploy: push to `main` -> CI -> Render (`render.yaml`) -> Neon. `ConnectionStrings__Default` is set in the Render dashboard.
 
 Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.
 
@@ -24,7 +26,7 @@ Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler
 
 AI support help desk, portfolio project. Monorepo, shipped as **one Docker image on one host**:
 
-- `backend/` — .NET 10, ASP.NET Core Minimal APIs, single project (`AgileDesk.Api`) plus `AgileDesk.Api.Tests`. EF Core + Npgsql on PostgreSQL with pgvector (Neon in prod, `pgvector/pgvector` in Docker locally). SignalR for live ticket updates. ASP.NET Core Identity (`MapIdentityApi`, cookie auth) with roles Customer / Agent / Admin. LLM calls go through `Microsoft.Extensions.AI` (Ollama locally, free-tier hosted API in prod).
+- `backend/` — .NET 10, ASP.NET Core Minimal APIs, single project (`AgileDesk.Api`) plus `AgileDesk.Api.Tests`. EF Core + Npgsql on PostgreSQL with pgvector (Neon in prod, `pgvector/pgvector` in Docker locally). SignalR for live ticket updates. ASP.NET Core Identity (`MapIdentityApi`, cookie auth) with roles Customer / Agent / Admin. LLM calls go through `Microsoft.Extensions.AI` with an OpenAI-compatible client; provider = config (endpoint, model, API key). Default: Gemini free tier (owner's key) in dev and prod; Ollama optional locally (`--profile ai`). Tests use a fake LLM, so CI needs no key.
 - `frontend/` — Vite + React + TypeScript, TanStack Query, Tailwind + shadcn/ui, `@microsoft/signalr`. Built into the API's `wwwroot` and served by the .NET app, so everything is same-origin (no CORS; Identity cookies just work). In dev, Vite proxies `/api` and `/hubs` to the backend.
 - API types: the backend emits `openapi.json` at build time (`Microsoft.Extensions.ApiDescription.Server`); the frontend generates TS types from that file. Don't hand-write API types.
 

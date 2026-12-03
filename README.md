@@ -44,3 +44,9 @@ docker run -p 8080:8080 -e 'ConnectionStrings__Default=Host=...;Database=...;Use
 ```
 
 The API serves the built SPA and `/api/health` from one origin on port 8080.
+
+## Deploy
+
+Push to `main`: CI runs, and Render redeploys only if it passes (`render.yaml`). The app applies EF migrations against Neon on startup. Set `ConnectionStrings__Default` (Neon direct connection, Npgsql format with `SSL Mode=Require;Timeout=15`) in the Render dashboard.
+
+The free tier sleeps when idle, so the first visit after a while takes tens of seconds.
