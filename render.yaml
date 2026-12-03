@@ -3,6 +3,8 @@ services:
     name: agile-desk
     runtime: docker
     plan: free
+    # Keep in the same region as the Neon project (every query crosses this hop).
+    region: singapore
     branch: main
     dockerfilePath: ./Dockerfile
     # Deploy only after the GitHub CI checks pass, so a red main never ships.
