@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
+import { PageLoading } from "./components/PageLoading";
 import Layout from "./Layout";
 import RequireRole from "./RequireRole";
 import { homeFor, useMe } from "./auth";
@@ -7,7 +8,7 @@ import Signup from "./pages/Signup";
 
 function Home() {
   const me = useMe();
-  if (me.isPending) return <p className="p-6">Loading…</p>;
+  if (me.isPending) return <PageLoading />;
   return <Navigate to={me.data ? homeFor(me.data.role) : "/login"} replace />;
 }
 

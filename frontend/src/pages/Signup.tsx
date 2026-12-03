@@ -2,11 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { api } from "@/api/client";
-import { errorMessages, homeFor, useMe } from "@/auth";
+import { AuthCard, Field, FormErrors } from "@/components/AuthCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { errorMessages, homeFor, useMe } from "@/auth";
 
 export default function Signup() {
   const me = useMe();
@@ -16,70 +14,71 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
 
   if (me.data) return <Navigate to={homeFor(me.data.role)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setPending(true);
+    setErrors([]);
     const { error } = await api.POST("/api/auth/register", {
       body: { email, password, displayName },
     });
-    if (error) return setErrors(errorMessages(error));
+    if (error) {
+      setErrors(errorMessages(error));
+      setPending(false);
+      return;
+    }
     await queryClient.invalidateQueries({ queryKey: ["me"] });
     navigate("/");
   }
 
   return (
-    <div className="mx-auto max-w-sm p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Create a Customer account</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              maxLength={100}
-              required
-            />
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <p className="text-xs text-neutral-500">
-              At least 8 characters, with a digit, a lowercase and an uppercase
-              letter.
-            </p>
-            {errors.map((m) => (
-              <p key={m} role="alert" className="text-sm text-red-600">
-                {m}
-              </p>
-            ))}
-            <Button type="submit">Sign up</Button>
-          </form>
-          <p className="mt-3 text-sm">
-            Have an account?{" "}
-            <Link to="/login" className="underline">
-              Log in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard title="Create a Customer account">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field
+          id="name"
+          label="Name"
+          autoComplete="name"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          maxLength={100}
+          required
+        />
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <Field
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 8 characters, with a digit, a lowercase and an uppercase letter."
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <FormErrors errors={errors} />
+        <Button type="submit" disabled={pending}>
+          {pending ? "Creating account…" : "Sign up"}
+        </Button>
+      </form>
+      <p className="text-sm text-muted-foreground">
+        Have an account?{" "}
+        <Link
+          to="/login"
+          className="text-foreground underline underline-offset-4"
+        >
+          Log in
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
