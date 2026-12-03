@@ -15,7 +15,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # Not started by default: `docker compose --profile ai up -d` when the LLM work (#8) needs it.
+  # Optional local LLM instead of Gemini: `docker compose --profile ai up -d`, then point the LLM config at it.
   ollama:
     image: ollama/ollama
     profiles: [ai]

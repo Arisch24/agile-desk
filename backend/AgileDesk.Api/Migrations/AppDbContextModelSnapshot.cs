@@ -163,6 +163,8 @@ namespace AgileDesk.Api.Migrations
 
                     b.HasIndex("CustomerId", "UpdatedAt");
 
+                    b.HasIndex("Status", "CreatedAt");
+
                     b.ToTable("Tickets");
                 });
 

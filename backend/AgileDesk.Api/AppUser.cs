@@ -6,7 +6,7 @@ public class AppUser : IdentityUser
 {
     public string DisplayName { get; set; } = "";
 
-    // Seeded public demo account. Demo staff only ever see demo Customers' Tickets.
+    // Seeded public demo account (reset nightly, protected from the demo Admin in #11). Sees every Ticket like any staff.
     public bool IsDemo { get; set; }
 }
 
