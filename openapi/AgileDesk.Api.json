@@ -110,7 +110,7 @@
         }
       }
     },
-    "/api/auth/demo-login": {
+    "/api/auth/demo-accounts": {
       "get": {
         "tags": [
           "AgileDesk.Api"
@@ -121,13 +121,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoLoginResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DemoAccount"
+                  }
                 }
               }
             }
-          },
-          "404": {
-            "description": "Not Found"
           }
         }
       }
@@ -154,13 +154,15 @@
   },
   "components": {
     "schemas": {
-      "DemoLoginResponse": {
-        "required": [
-          "email",
-          "password"
-        ],
+      "DemoAccount": {
         "type": "object",
         "properties": {
+          "role": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },

@@ -173,7 +173,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/demo-login": {
+    "/api/auth/demo-accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -195,15 +195,8 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DemoLoginResponse"];
+                        "application/json": components["schemas"]["DemoAccount"][];
                     };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -254,9 +247,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DemoLoginResponse: {
-            email: string;
-            password: string;
+        DemoAccount: {
+            role?: string;
+            displayName?: string;
+            email?: string;
+            password?: string;
         };
         HealthResponse: {
             status: string;

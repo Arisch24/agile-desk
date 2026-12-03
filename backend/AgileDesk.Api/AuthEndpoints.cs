@@ -13,8 +13,6 @@ public record LoginRequest([Required] string Email, [Required] string Password);
 
 public record MeResponse(string Id, string Email, string DisplayName, string Role);
 
-public record DemoLoginResponse(string Email, string Password);
-
 public static class AuthEndpoints
 {
     public static void MapAuth(this RouteGroupBuilder api)
@@ -66,15 +64,9 @@ public static class AuthEndpoints
             return Results.Ok(new MeResponse(user.Id, user.Email!, user.DisplayName, role));
         }).RequireAuthorization().Produces<MeResponse>().Produces(StatusCodes.Status401Unauthorized);
 
-        // Public by design: the login page shows the demo Agent's credentials.
-        auth.MapGet("/demo-login", (IConfiguration config) =>
-        {
-            var email = config["Seed:DemoAgentEmail"];
-            var password = config["Seed:DemoAgentPassword"];
-            return string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)
-                ? Results.NotFound()
-                : Results.Ok(new DemoLoginResponse(email, password));
-        }).Produces<DemoLoginResponse>().Produces(StatusCodes.Status404NotFound);
+        // Public by design: the login page lists the demo accounts (one per Role) with their passwords.
+        auth.MapGet("/demo-accounts", (IConfiguration config) => DemoAccount.FromConfig(config))
+            .Produces<List<DemoAccount>>();
     }
 
     private static Dictionary<string, string[]> ToErrors(IdentityResult result) =>

@@ -16,20 +16,25 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const demo = useQuery({
-    queryKey: ["demo-login"],
-    queryFn: async () => (await api.GET("/api/auth/demo-login")).data ?? null,
+    queryKey: ["demo-accounts"],
+    queryFn: async () =>
+      (await api.GET("/api/auth/demo-accounts")).data ?? null,
   });
 
   if (me.data) return <Navigate to={homeFor(me.data.role)} replace />;
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function signIn(email: string, password: string) {
     const { error } = await api.POST("/api/auth/login", {
       body: { email, password },
     });
     if (error) return setErrors(errorMessages(error));
     await queryClient.invalidateQueries({ queryKey: ["me"] });
     navigate("/");
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    return signIn(email, password);
   }
 
   return (
@@ -71,24 +76,36 @@ export default function Login() {
           </p>
         </CardContent>
       </Card>
-      {demo.data && (
+      {demo.data && demo.data.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Try as demo Agent</CardTitle>
+            <CardTitle>Try a demo account</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2 text-sm">
-            <p>
-              {demo.data.email} / {demo.data.password}
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <p className="text-neutral-500">
+              Shared and public: everyone sees what others do here. Don't enter
+              real information.
             </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setEmail(demo.data.email);
-                setPassword(demo.data.password);
-              }}
-            >
-              Fill in
-            </Button>
+            {demo.data.map((a) => (
+              <div
+                key={a.role}
+                className="flex items-center justify-between gap-3"
+              >
+                <div>
+                  <p className="font-medium">{a.role}</p>
+                  <p className="text-neutral-500">
+                    {a.email} / {a.password}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => signIn(a.email, a.password)}
+                >
+                  Sign in as {a.role}
+                </Button>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

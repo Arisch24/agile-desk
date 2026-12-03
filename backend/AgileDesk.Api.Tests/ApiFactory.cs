@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
@@ -30,5 +31,18 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         if (disposing) _db.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+}
+
+public static class DemoLogin
+{
+    // A client logged in as the public demo account for the given Role, via the same list the login page uses.
+    public static async Task<HttpClient> As(this ApiFactory factory, string role)
+    {
+        var client = factory.CreateClient();
+        var accounts = await client.GetFromJsonAsync<List<DemoAccount>>("/api/auth/demo-accounts");
+        var demo = accounts!.Single(a => a.Role == role);
+        (await client.PostAsJsonAsync("/api/auth/login", new { demo.Email, demo.Password })).EnsureSuccessStatusCode();
+        return client;
     }
 }

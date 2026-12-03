@@ -53,3 +53,33 @@ test("a 401 on login shows the error", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
   expect(await screen.findByText("Invalid email or password.")).toBeTruthy();
 });
+
+test("a demo account button signs in with that account's credentials", async () => {
+  const login = vi.fn(() => new Response(null, { status: 204 }));
+  stubApi({
+    "GET /api/auth/me": anonymous,
+    "GET /api/auth/demo-accounts": () =>
+      Response.json([
+        {
+          role: "Admin",
+          displayName: "Demo Admin",
+          email: "demo-admin@x.example",
+          password: "DemoAdmin123",
+        },
+      ]),
+    "POST /api/auth/login": login,
+  });
+  renderAt(<App />, "/login");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in as Admin" })
+  );
+  await vi.waitFor(() => expect(login).toHaveBeenCalled());
+  const req = vi
+    .mocked(fetch)
+    .mock.calls.map(([r]) => r as Request)
+    .find((r) => r.url.endsWith("/api/auth/login"))!;
+  expect(await req.clone().json()).toEqual({
+    email: "demo-admin@x.example",
+    password: "DemoAdmin123",
+  });
+});

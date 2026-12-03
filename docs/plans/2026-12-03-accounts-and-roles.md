@@ -67,3 +67,7 @@ Depends on #2's `MigrateOnStartup` hosted service (seeding runs right after migr
 
 - Seeding Admin needs secrets in both dev and Render; README must say so.
 - No email confirmation: anyone can sign up with any address. Acceptable for a demo; never send email to those addresses later without confirming.
+
+## Revision: demo account per Role
+
+The single demo Agent became one public demo account per Role (Customer, Agent, Admin), configured in `Seed:DemoAccounts` and seeded at startup. `GET /api/auth/demo-login` became `GET /api/auth/demo-accounts` (a list), and the login page offers one-click sign-in per account. The real Admin stays separate and secret-backed.

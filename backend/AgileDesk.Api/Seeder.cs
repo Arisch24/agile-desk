@@ -2,6 +2,18 @@ using Microsoft.AspNetCore.Identity;
 
 namespace AgileDesk.Api;
 
+// A public demo login, listed on the login page. Distinct from the secret-backed real Admin.
+public class DemoAccount
+{
+    public string Role { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Password { get; set; } = "";
+
+    public static List<DemoAccount> FromConfig(IConfiguration config) =>
+        config.GetSection("Seed:DemoAccounts").Get<List<DemoAccount>>() ?? [];
+}
+
 public static class Seeder
 {
     // Idempotent: creates missing Roles and accounts, never resets an existing account.
@@ -19,17 +31,16 @@ public static class Seeder
         else
             await EnsureAsync(users, adminEmail, adminPassword, "Admin", Roles.Admin);
 
-        // Public on purpose: the login page shows these credentials.
-        var agentEmail = config["Seed:DemoAgentEmail"];
-        var agentPassword = config["Seed:DemoAgentPassword"];
-        if (!string.IsNullOrWhiteSpace(agentEmail) && !string.IsNullOrWhiteSpace(agentPassword))
-            await EnsureAsync(users, agentEmail, agentPassword, "Demo Agent", Roles.Agent);
+        // Public on purpose: the login page lists these so anyone can try each Role.
+        foreach (var demo in DemoAccount.FromConfig(config))
+            await EnsureAsync(users, demo.Email, demo.Password, demo.DisplayName, demo.Role);
     }
 
     private static async Task EnsureAsync(
         UserManager<AppUser> users, string email, string password, string displayName, string role)
     {
         if (await users.FindByEmailAsync(email) is not null) return;
+        if (!Roles.All.Contains(role)) throw new InvalidOperationException($"Unknown Role '{role}' in seed config.");
 
         var user = new AppUser { UserName = email, Email = email, DisplayName = displayName };
         Check(await users.CreateAsync(user, password));

@@ -18,7 +18,7 @@ Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
 - API types: any `dotnet build` rewrites `openapi/AgileDesk.Api.json`; then `pnpm -C frontend gen:api`. Commit both (CI fails on a stale diff).
 - Prod image: `docker build -t agile-desk .`
 - Migrations: `dotnet ef migrations add <Name> --project backend/AgileDesk.Api` (tool restored by `dotnet tool restore`; run with `ASPNETCORE_ENVIRONMENT=Development`). Applied on startup only when `Database__MigrateOnStartup=true` (set in launchSettings, tests, Render); off by default so `dotnet build` stays DB-free.
-- Admin seed: `Seed__AdminEmail` / `Seed__AdminPassword` (`dotnet user-secrets set "Seed:AdminEmail" ... --project backend/AgileDesk.Api` in dev, Render env in prod); skipped with a warning if unset. Demo Agent creds are public in `appsettings.json`.
+- Admin seed: `Seed__AdminEmail` / `Seed__AdminPassword` (`dotnet user-secrets set "Seed:AdminEmail" ... --project backend/AgileDesk.Api` in dev, Render env in prod); skipped with a warning if unset. Demo account creds (Customer/Agent/Admin) are public in `appsettings.json`.
 - Deploy: push to `main` -> CI -> Render (`render.yaml`) -> Neon. `ConnectionStrings__Default` is set in the Render dashboard.
 
 Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.
@@ -47,7 +47,7 @@ Implementation decisions:
 
 - AI Triage: up to 3 attempts, then the Ticket stays Untriaged for manual Triage. Customer text goes into the prompt delimited as data; reject any output outside the allowed values.
 - Queue default: Open Tickets, Untriaged first, then Priority (Urgent first), then oldest first. Filters: Status, Assignee (Mine / Unassigned / All), Category.
-- Demo: the login page shows only the shared demo Agent; visitors self-signup as Customers. The single Admin's credentials come from secrets, never seeded publicly. A nightly reseed job resets demo data and re-creates the Admin.
+- Demo: the login page lists public demo accounts, one per Role (Customer, Agent, Admin), seeded at startup from `Seed:DemoAccounts` in `appsettings.json` (`GET /api/auth/demo-accounts`). Visitors can also self-signup as Customers. The real Admin is a separate account whose credentials come from secrets, never seeded publicly. A nightly reseed job resets demo data and re-creates the accounts. Caveat for #11: the public demo Admin must not be able to touch the real Admin or non-demo accounts.
 
 Deferred: RAG suggested replies, self-service bot, re-Triage on later Messages, Customer history as Triage context, email notifications, attachments, SLAs, multi-tenancy (ADR 0001).
 

@@ -94,15 +94,23 @@ public class AuthTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(client, email, Password)).StatusCode);
     }
 
-    [Fact]
-    public async Task Demo_Agent_is_seeded_and_its_credentials_are_public()
+    [Theory]
+    [InlineData("Customer")]
+    [InlineData("Agent")]
+    [InlineData("Admin")]
+    public async Task Each_demo_account_is_seeded_with_its_Role_and_can_log_in(string role)
     {
-        var client = factory.CreateClient();
-        var demo = await client.GetFromJsonAsync<DemoLoginResponse>("/api/auth/demo-login");
+        var client = await factory.As(role);
 
-        await Login(client, demo!.Email, demo.Password);
+        Assert.Equal(role, (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.Role);
+    }
 
-        Assert.Equal("Agent", (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.Role);
+    [Fact]
+    public async Task Demo_accounts_are_listed_publicly_one_per_Role()
+    {
+        var accounts = await factory.CreateClient().GetFromJsonAsync<List<DemoAccount>>("/api/auth/demo-accounts");
+
+        Assert.Equal(["Admin", "Agent", "Customer"], accounts!.Select(a => a.Role).Order());
     }
 
     [Fact]
