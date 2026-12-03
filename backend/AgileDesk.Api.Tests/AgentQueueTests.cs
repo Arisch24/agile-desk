@@ -29,7 +29,8 @@ public class AgentQueueTests(ApiFactory factory)
         return client;
     }
 
-    private Task<HttpClient> DemoAgent() => factory.As("Agent");
+    // The real, non-demo staff account (the secret-backed Admin) sees every Customer's Tickets.
+    private Task<HttpClient> Staff() => LoggedIn(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
 
     private static async Task<List<int>> QueueIds(HttpClient agent, string url = "/api/agent/tickets") =>
         (await agent.GetFromJsonAsync<List<AgentTicketSummary>>(url))!.Select(t => t.Id).ToList();
@@ -41,7 +42,7 @@ public class AgentQueueTests(ApiFactory factory)
         var (b, _) = await Customer("Bob");
         var first = await Raise(a, "first");
         var second = await Raise(b, "second");
-        var agent = await DemoAgent();
+        var agent = await Staff();
 
         var ids = await QueueIds(agent); // default filter is Open
 
@@ -56,7 +57,7 @@ public class AgentQueueTests(ApiFactory factory)
         var (c, _) = await Customer("Cleo");
         var id = await Raise(c, "needs help");
 
-        var rows = await (await DemoAgent()).GetFromJsonAsync<List<AgentTicketSummary>>("/api/agent/tickets");
+        var rows = await (await Staff()).GetFromJsonAsync<List<AgentTicketSummary>>("/api/agent/tickets");
 
         var row = rows!.Single(t => t.Id == id);
         Assert.Equal(("needs help", TicketStatus.Open, "Cleo"), (row.Subject, row.Status, row.CustomerDisplayName));
@@ -67,7 +68,7 @@ public class AgentQueueTests(ApiFactory factory)
     {
         var (c, _) = await Customer("Dan");
         var id = await Raise(c, "filter me");
-        var agent = await DemoAgent();
+        var agent = await Staff();
 
         Assert.Contains(id, await QueueIds(agent, "/api/agent/tickets?status=Open"));
         Assert.Contains(id, await QueueIds(agent, "/api/agent/tickets?status=open"));
@@ -83,7 +84,7 @@ public class AgentQueueTests(ApiFactory factory)
         var (c, email) = await Customer("Eve");
         var id = await Raise(c, "read me");
 
-        var detail = await (await DemoAgent()).GetFromJsonAsync<AgentTicketDetail>($"/api/agent/tickets/{id}");
+        var detail = await (await Staff()).GetFromJsonAsync<AgentTicketDetail>($"/api/agent/tickets/{id}");
 
         Assert.Equal(new AgentCustomer("Eve", email), detail!.Customer);
         var message = Assert.Single(detail.Messages);
@@ -93,7 +94,7 @@ public class AgentQueueTests(ApiFactory factory)
     [Fact]
     public async Task Missing_Ticket_is_404()
     {
-        Assert.Equal(HttpStatusCode.NotFound, (await (await DemoAgent()).GetAsync("/api/agent/tickets/99999999")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await (await Staff()).GetAsync("/api/agent/tickets/99999999")).StatusCode);
     }
 
     [Fact]
@@ -117,5 +118,29 @@ public class AgentQueueTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync($"/api/agent/tickets/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/agent/tickets")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync($"/api/agent/tickets/{id}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Agent")]
+    [InlineData("Admin")]
+    public async Task Demo_staff_only_see_demo_Customers_Tickets(string demoRole)
+    {
+        var demoCustomer = await factory.As("Customer");
+        var (real, _) = await Customer("Real Visitor");
+        var demoTicket = await Raise(demoCustomer, "demo ticket");
+        var realTicket = await Raise(real, "real ticket");
+        var demoStaff = await factory.As(demoRole);
+
+        var seen = await QueueIds(demoStaff, "/api/agent/tickets?status=All");
+
+        Assert.Contains(demoTicket, seen);
+        Assert.DoesNotContain(realTicket, seen);
+        Assert.Equal(HttpStatusCode.OK, (await demoStaff.GetAsync($"/api/agent/tickets/{demoTicket}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await demoStaff.GetAsync($"/api/agent/tickets/{realTicket}")).StatusCode);
+
+        var staff = await Staff(); // real staff still see both
+        var all = await QueueIds(staff, "/api/agent/tickets?status=All");
+        Assert.Contains(demoTicket, all);
+        Assert.Contains(realTicket, all);
     }
 }
