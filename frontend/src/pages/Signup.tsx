@@ -22,10 +22,10 @@ export default function Signup() {
     e.preventDefault();
     setPending(true);
     setErrors([]);
-    const { error } = await api.POST("/api/auth/register", {
+    const { error, response } = await api.POST("/api/auth/register", {
       body: { email, password, displayName },
     });
-    if (error) {
+    if (!response.ok) {
       setErrors(errorMessages(error));
       setPending(false);
       return;

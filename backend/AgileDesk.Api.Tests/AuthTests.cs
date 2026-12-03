@@ -167,4 +167,29 @@ public class AuthTests(ApiFactory factory)
 
         Assert.Null(await users.FindByEmailAsync("should-not-exist@test.example"));
     }
+
+    [Fact]
+    public async Task Only_login_and_register_are_rate_limited_and_the_429_has_a_body()
+    {
+        var client = factory
+            .WithWebHostBuilder(b => b.UseSetting("RateLimit:AuthPerMinute", "3"))
+            .CreateClient();
+
+        // Page-load endpoints never hit the limit, however often they are called.
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/demo-accounts")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        }
+
+        HttpResponseMessage? limited = null;
+        for (var i = 0; i < 6 && limited is null; i++)
+        {
+            var res = await Login(client, NewEmail(), "Wrong-Pass-1");
+            if (res.StatusCode == HttpStatusCode.TooManyRequests) limited = res;
+        }
+
+        Assert.NotNull(limited);
+        Assert.Contains("Too many attempts", await limited!.Content.ReadAsStringAsync());
+    }
 }

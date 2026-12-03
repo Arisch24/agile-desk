@@ -17,8 +17,13 @@ export default function Login() {
   const [pending, setPending] = useState(false);
   const demo = useQuery({
     queryKey: ["demo-accounts"],
-    queryFn: async () =>
-      (await api.GET("/api/auth/demo-accounts")).data ?? null,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/auth/demo-accounts");
+      // Throw on failure so a refetch error keeps the list instead of caching "no accounts".
+      if (!data) throw new Error("Could not load demo accounts");
+      return data;
+    },
+    staleTime: Infinity, // static config
   });
 
   if (me.data) return <Navigate to={homeFor(me.data.role)} replace />;
@@ -26,10 +31,11 @@ export default function Login() {
   async function signIn(email: string, password: string) {
     setPending(true);
     setErrors([]);
-    const { error } = await api.POST("/api/auth/login", {
+    const { error, response } = await api.POST("/api/auth/login", {
       body: { email, password },
     });
-    if (error) {
+    // An empty error body (204/429) comes back as error === undefined, so check the status.
+    if (!response.ok) {
       setErrors(errorMessages(error));
       setPending(false);
       return;

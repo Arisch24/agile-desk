@@ -83,3 +83,20 @@ test("a demo account button signs in with that account's credentials", async () 
     password: "DemoAdmin123",
   });
 });
+
+test("a rate-limited login (429, empty body) shows an error instead of looking like success", async () => {
+  stubApi({
+    "GET /api/auth/me": anonymous,
+    "POST /api/auth/login": () =>
+      new Response(null, { status: 429, headers: { "Content-Length": "0" } }),
+  });
+  renderAt(<App />, "/login");
+  fireEvent.change(await screen.findByLabelText("Email"), {
+    target: { value: "a@x.example" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "whatever1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+});
