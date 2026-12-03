@@ -1,0 +1,81 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace AgileDesk.Api;
+
+public record CreateTicketRequest(
+    [Required, StringLength(200)] string Subject,
+    [Required, StringLength(5000)] string Message);
+
+public record TicketSummary(int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+public record MessageDto(int Id, string AuthorDisplayName, bool AuthorIsCustomer, string Body, DateTimeOffset CreatedAt);
+
+public record TicketDetail(
+    int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, List<MessageDto> Messages);
+
+public static class TicketEndpoints
+{
+    public static void MapTickets(this RouteGroupBuilder api)
+    {
+        // Only Customers raise Tickets; an Agent gets 403 and anonymous gets 401.
+        var tickets = api.MapGroup("/tickets").RequireAuthorization(Policies.Customer);
+
+        tickets.MapPost("/", async (
+            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var customerId = users.GetUserId(principal)!;
+            var ticket = new Ticket
+            {
+                CustomerId = customerId,
+                Subject = req.Subject.Trim(),
+                Status = TicketStatus.Open,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Messages =
+                [
+                    new Message { AuthorId = customerId, Body = req.Message.Trim(), Kind = MessageKind.Reply, CreatedAt = now },
+                ],
+            };
+            db.Tickets.Add(ticket);
+            await db.SaveChangesAsync(); // #8 enqueues Triage here.
+
+            var detail = await LoadDetail(db, ticket.Id, customerId);
+            return Results.Created($"/api/tickets/{ticket.Id}", detail);
+        }).Produces<TicketDetail>(StatusCodes.Status201Created).ProducesValidationProblem();
+
+        // shortcut: unpaged; add cursor paging when a Customer can plausibly have > 100 Tickets.
+        tickets.MapGet("/mine", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var customerId = users.GetUserId(principal)!;
+            return await db.Tickets
+                .Where(t => t.CustomerId == customerId)
+                .OrderByDescending(t => t.UpdatedAt)
+                .Select(t => new TicketSummary(t.Id, t.Subject, t.Status, t.CreatedAt, t.UpdatedAt))
+                .ToListAsync();
+        }).Produces<List<TicketSummary>>();
+
+        // 404 (not 403) for someone else's Ticket: don't reveal that it exists.
+        tickets.MapGet("/{id:int}", async (int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var detail = await LoadDetail(db, id, users.GetUserId(principal)!);
+            return detail is null ? Results.Problem(statusCode: StatusCodes.Status404NotFound) : Results.Ok(detail);
+        }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    // Customers never see Internal Notes.
+    private static Task<TicketDetail?> LoadDetail(AppDbContext db, int id, string customerId) =>
+        db.Tickets
+            .Where(t => t.Id == id && t.CustomerId == customerId)
+            .Select(t => new TicketDetail(
+                t.Id, t.Subject, t.Status, t.CreatedAt,
+                t.Messages
+                    .Where(m => m.Kind == MessageKind.Reply)
+                    .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
+                    .Select(m => new MessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Body, m.CreatedAt))
+                    .ToList()))
+            .FirstOrDefaultAsync();
+}
