@@ -11,8 +11,11 @@ public class ApiFactory : WebApplicationFactory<Program>
     // Started synchronously: xunit v2's IAsyncLifetime clashes with WebApplicationFactory's ValueTask DisposeAsync.
     public ApiFactory() => _db.StartAsync().GetAwaiter().GetResult();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+    }
 
     protected override void Dispose(bool disposing)
     {

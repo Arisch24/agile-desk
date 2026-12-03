@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: agile-desk
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    # Deploy only after the GitHub CI checks pass, so a red main never ships.
+    autoDeployTrigger: checksPass
+    # Returns 200 even when the DB is down (body says so): a Neon wake-up must not restart the app.
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Render terminates TLS; needed for the correct scheme (Secure cookies from #3).
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      - key: Database__MigrateOnStartup
+        value: "true"
+      # Neon direct connection string in Npgsql form; set in the dashboard, never committed.
+      - key: ConnectionStrings__Default
+        sync: false
