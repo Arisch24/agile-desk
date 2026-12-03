@@ -1,0 +1,4 @@
+openapi/
+frontend/src/api/schema.d.ts
+backend/
+pnpm-lock.yaml

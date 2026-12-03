@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AgileDesk.Api.Tests/AgileDesk.Api.Tests.csproj" />
+  <Project Path="AgileDesk.Api/AgileDesk.Api.csproj" />
+</Solution>
