@@ -128,7 +128,8 @@ public static class KbEndpoints
             var caller = (await users.GetUserAsync(principal))!;
             var cap = caller.IsDemo ? config.GetValue("Limits:DemoSuggestionsPerDay", 100) : config.GetValue("Limits:SuggestionsPerDay", 20);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var userId = caller.Id;
+            // Demo accounts are public and a demo Admin can mint more, so they share one daily pool.
+            var userId = caller.IsDemo ? "demo" : caller.Id;
             var taken = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "SuggestionUsages" ("UserId", "Day", "Calls") VALUES ({userId}, {today}, 1)
                 ON CONFLICT ("UserId", "Day") DO UPDATE SET "Calls" = "SuggestionUsages"."Calls" + 1 WHERE "SuggestionUsages"."Calls" < {cap}

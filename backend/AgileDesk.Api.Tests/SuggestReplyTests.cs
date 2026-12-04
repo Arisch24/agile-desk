@@ -156,6 +156,26 @@ public class SuggestReplyTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Demo_accounts_share_one_daily_pool_even_when_a_demo_Admin_mints_an_Agent()
+    {
+        var host = factory.WithWebHostBuilder(b => b.UseSetting("Limits:DemoSuggestionsPerDay", "1"));
+        var (_, ticketId, subject, token) = await RaiseTicket(host: host);
+        await ReadyArticle($"Refund policy {token}", $"Refunds take five days. {token}");
+        factory.Llm.WhenSuggest(subject, _ => "Draft");
+        var demoAdmin = host.CreateClient();
+        var login = (await demoAdmin.GetFromJsonAsync<List<DemoAccount>>("/api/auth/demo-accounts"))!.Single(a => a.Role == "Admin");
+        (await demoAdmin.PostAsJsonAsync("/api/auth/login", new { login.Email, login.Password })).EnsureSuccessStatusCode();
+        var email = $"{Guid.NewGuid():N}@test.example";
+        (await demoAdmin.PostAsJsonAsync("/api/admin/staff", new { email, displayName = "Minted", password = Password })).EnsureSuccessStatusCode();
+        var minted = host.CreateClient();
+        (await minted.PostAsJsonAsync("/api/auth/login", new { email, password = Password })).EnsureSuccessStatusCode();
+
+        await Suggest(demoAdmin, ticketId); // may or may not fit today's shared pool
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Suggest(minted, ticketId)).StatusCode);
+    }
+
+    [Fact]
     public async Task Suggestions_are_rate_limited_per_user()
     {
         var host = factory.WithWebHostBuilder(b => b.UseSetting("RateLimit:SuggestionsPerMinute", "1"));
