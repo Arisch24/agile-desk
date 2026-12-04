@@ -25,7 +25,7 @@ Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler
 
 ## Conventions
 
-- Conventional Commits for commit messages and PR titles: `type(scope): description` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`), lowercase, imperative, no trailing period. Use `!` or a `BREAKING CHANGE:` footer for breaking changes.
+- Conventional Commits for commit messages and PR titles: `type(scope): description` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`), lowercase, imperative, no trailing period. Use `!` or a `BREAKING CHANGE:` footer for breaking changes. Enforced by commitlint: a `commit-msg` hook locally, and the `commits` CI job (PR title + every commit).
 - Link issues with closing keywords (`Closes #N`) in the PR body, only when merging really finishes the issue.
 
 ## Architecture
