@@ -38,3 +38,11 @@ public static class Kb
     public const int Dimensions = 768;
     public const int MaxEmbedAttempts = 3;
 }
+
+// Suggestions a user asked for per UTC day, for the per-user cap.
+public class SuggestionUsage
+{
+    public string UserId { get; set; } = "";
+    public DateOnly Day { get; set; }
+    public int Calls { get; set; }
+}

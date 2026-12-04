@@ -89,6 +89,14 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = builder.Configuration.GetValue("RateLimit:TicketsPerMinute", 5),
             Window = TimeSpan.FromMinutes(1),
         }));
+    // A suggestion costs two LLM calls: limit per signed-in user (the limiter runs after authentication).
+    o.AddPolicy("suggest", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimit:SuggestionsPerMinute", 5),
+            Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -109,9 +117,9 @@ if (app.Environment.IsDevelopment())
 // Production serves the built SPA from wwwroot, same-origin with the API.
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
 api.MapAuth();

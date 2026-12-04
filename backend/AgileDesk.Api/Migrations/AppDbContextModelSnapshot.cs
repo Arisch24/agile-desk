@@ -232,6 +232,22 @@ namespace AgileDesk.Api.Migrations
                     b.ToTable("Messages");
                 });
 
+            modelBuilder.Entity("AgileDesk.Api.SuggestionUsage", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Day");
+
+                    b.ToTable("SuggestionUsages");
+                });
+
             modelBuilder.Entity("AgileDesk.Api.Ticket", b =>
                 {
                     b.Property<int>("Id")

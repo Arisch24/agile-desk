@@ -205,10 +205,12 @@ public class KbTests(ApiFactory factory)
             db.LlmUsages.Add(new LlmUsage { Day = DateOnly.FromDateTime(DateTime.UtcNow), Calls = 100000 });
             await db.SaveChangesAsync();
         }
+        var articleId = 0;
         try
         {
             var before = factory.Embeddings.Calls;
             var created = await Create(admin, Title());
+            articleId = created.Id;
             await Task.Delay(500);
 
             var a = await admin.GetFromJsonAsync<KbArticleDetail>($"/api/admin/kb/{created.Id}");
@@ -217,6 +219,8 @@ public class KbTests(ApiFactory factory)
         }
         finally
         {
+            // A Pending Article left behind would be re-embedded by the next host's startup sweep and eat its LLM budget.
+            if (articleId != 0) await admin.DeleteAsync($"/api/admin/kb/{articleId}");
             using var scope = factory.Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().LlmUsages.ExecuteDeleteAsync();
         }

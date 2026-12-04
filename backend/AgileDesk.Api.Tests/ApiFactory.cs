@@ -38,6 +38,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Llm:DailyCallCap", "100000");
         builder.UseSetting("Auth:RevalidationMinutes", "0"); // an open session ends on the next request
         builder.UseSetting("Limits:KbUploadsPerDay", "100000");
+        builder.UseSetting("RateLimit:SuggestionsPerMinute", "100000");
+        builder.UseSetting("Limits:SuggestionsPerDay", "100000");
+        builder.UseSetting("Limits:DemoSuggestionsPerDay", "100000");
         builder.UseSetting("Kb:RetryDelayMs", "0");
         builder.ConfigureServices(services =>
         {
