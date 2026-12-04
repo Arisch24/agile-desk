@@ -41,7 +41,11 @@ builder.Services
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddSignInManager();
+    .AddSignInManager<ActiveSignInManager>();
+builder.Services.AddHttpContextAccessor();
+// How soon a deactivated account's open session ends.
+builder.Services.Configure<SecurityStampValidatorOptions>(o =>
+    o.ValidationInterval = TimeSpan.FromMinutes(builder.Configuration.GetValue("Auth:RevalidationMinutes", 1.0)));
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(o =>
 {
@@ -95,6 +99,7 @@ var api = app.MapGroup("/api");
 api.MapAuth();
 api.MapTickets();
 api.MapAgent();
+api.MapAdmin();
 app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {

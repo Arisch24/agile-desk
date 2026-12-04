@@ -30,6 +30,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
         builder.UseSetting("Triage:RetryDelayMs", "0");
+        builder.UseSetting("Auth:RevalidationMinutes", "0"); // an open session ends on the next request
         builder.ConfigureServices(services => services.AddSingleton<IChatClient>(Llm));
     }
 
