@@ -161,6 +161,20 @@ public class AdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_demo_Admin_never_sees_real_staff_in_the_list()
+    {
+        var real = await RealAdmin();
+        var realAgent = await CreateAgent(real);
+        var demoAdmin = await factory.As("Admin");
+
+        var seen = (await demoAdmin.GetFromJsonAsync<List<StaffRow>>("/api/admin/staff"))!;
+
+        Assert.DoesNotContain(seen, r => r.Id == realAgent.Id || r.Email == ApiFactory.AdminEmail);
+        Assert.All(seen, r => Assert.True(r.IsDemo));
+        Assert.Contains((await real.GetFromJsonAsync<List<StaffRow>>("/api/admin/staff"))!, r => r.Id == realAgent.Id);
+    }
+
+    [Fact]
     public async Task The_demo_Admin_manages_the_demo_Agents_it_created()
     {
         var demoAdmin = await factory.As("Admin");

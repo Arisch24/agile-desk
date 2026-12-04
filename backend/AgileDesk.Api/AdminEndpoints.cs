@@ -31,11 +31,14 @@ public static class AdminEndpoints
     {
         var staff = api.MapGroup("/admin/staff").RequireAuthorization(Policies.Admin);
 
-        staff.MapGet("/", async (UserManager<AppUser> users) =>
+        staff.MapGet("/", async (ClaimsPrincipal principal, UserManager<AppUser> users) =>
         {
+            // The public demo Admin must not even see the real staff's names and emails.
+            var demoOnly = (await users.GetUserAsync(principal))!.IsDemo;
             var rows = new List<StaffRow>();
             foreach (var role in new[] { Roles.Admin, Roles.Agent })
-                foreach (var u in await users.GetUsersInRoleAsync(role)) rows.Add(Row(u, role));
+                foreach (var u in await users.GetUsersInRoleAsync(role))
+                    if (!demoOnly || u.IsDemo) rows.Add(Row(u, role));
             return rows.OrderBy(r => r.DisplayName).ThenBy(r => r.Id).ToList();
         }).Produces<List<StaffRow>>();
 
