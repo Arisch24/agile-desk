@@ -33,6 +33,17 @@ public class Ticket
     public string? TriageRationale { get; set; } // The AI's, kept even after an Agent overrides a field.
     public int TriageAttempts { get; set; }
 
+    // Only a real change marks the field as set by an Agent. The AI's rationale is kept as written.
+    public void OverrideTriage(TicketCategory? category, TicketPriority? priority, TicketSentiment? sentiment)
+    {
+        if (category is not null && (Category != category || CategorySource is null))
+        { Category = category; CategorySource = TriageSource.Agent; }
+        if (priority is not null && (Priority != priority || PrioritySource is null))
+        { Priority = priority; PrioritySource = TriageSource.Agent; }
+        if (sentiment is not null && (Sentiment != sentiment || SentimentSource is null))
+        { Sentiment = sentiment; SentimentSource = TriageSource.Agent; }
+    }
+
     // Fills only fields nobody has set yet, so a late AI result never overwrites an Agent.
     public void ApplyAi(TriageResult result)
     {

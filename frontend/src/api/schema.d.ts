@@ -724,6 +724,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/tickets/{id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TriageOverrideRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentTicketDetail"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/agent/tickets/{id}/resolve": {
         parameters: {
             query?: never;
@@ -928,6 +987,11 @@ export interface components {
             prioritySource: null | components["schemas"]["TriageSource"];
             sentimentSource: null | components["schemas"]["TriageSource"];
             rationale: null | string;
+        };
+        TriageOverrideRequest: {
+            category?: null | string;
+            priority?: null | string;
+            sentiment?: null | string;
         };
         /** @enum {unknown} */
         TriageSource: "AI" | "Agent" | null;
