@@ -1,0 +1,38 @@
+using Pgvector;
+
+namespace AgileDesk.Api;
+
+public enum KbStatus { Pending, Ready, Failed }
+
+// A Knowledge Base entry written by an Admin (or seeded by the app: CreatedById null).
+public class KbArticle
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public KbStatus Status { get; set; } = KbStatus.Pending;
+    public string? Error { get; set; }
+    public int EmbedAttempts { get; set; }
+    public bool IsDemo { get; set; }
+    public string? CreatedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public List<KbChunk> Chunks { get; set; } = [];
+}
+
+public class KbChunk
+{
+    public int Id { get; set; }
+    public int ArticleId { get; set; }
+    public KbArticle Article { get; set; } = null!;
+    public int Ordinal { get; set; }
+    public string Text { get; set; } = "";
+    public Vector Embedding { get; set; } = null!;
+}
+
+public static class Kb
+{
+    // Fixed by the vector(768) column: changing it means a migration and re-embedding every Article.
+    public const int Dimensions = 768;
+    public const int MaxEmbedAttempts = 3;
+}

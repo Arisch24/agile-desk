@@ -15,10 +15,12 @@ public class MigrationService(IServiceProvider services, IConfiguration config, 
 
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
-        await sp.GetRequiredService<AppDbContext>().Database.MigrateAsync(ct);
+        var db = sp.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync(ct);
         await Seeder.SeedAsync(
             sp.GetRequiredService<UserManager<AppUser>>(),
             sp.GetRequiredService<RoleManager<IdentityRole>>(),
+            db,
             config,
             logger);
     }
