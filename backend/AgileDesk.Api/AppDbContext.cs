@@ -23,6 +23,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             t.Property(x => x.Subject).HasMaxLength(200);
             t.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            t.Property(x => x.Category).HasConversion<string>().HasMaxLength(20);
+            t.Property(x => x.Priority).HasConversion<string>().HasMaxLength(20);
+            t.Property(x => x.Sentiment).HasConversion<string>().HasMaxLength(20);
+            t.Property(x => x.CategorySource).HasConversion<string>().HasMaxLength(10);
+            t.Property(x => x.PrioritySource).HasConversion<string>().HasMaxLength(10);
+            t.Property(x => x.SentimentSource).HasConversion<string>().HasMaxLength(10);
+            t.Property(x => x.TriageRationale).HasMaxLength(Triaging.MaxRationale);
             t.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             t.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeId).OnDelete(DeleteBehavior.Restrict);
             t.HasIndex(x => new { x.CustomerId, x.UpdatedAt });

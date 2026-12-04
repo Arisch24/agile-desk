@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace AgileDesk.Api.Tests;
@@ -16,6 +18,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
 
     // Started synchronously: xunit v2's IAsyncLifetime clashes with WebApplicationFactory's ValueTask DisposeAsync.
+    public FakeChatClient Llm { get; } = new();
+
     public ApiFactory() => _db.StartAsync().GetAwaiter().GetResult();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -25,6 +29,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
+        builder.UseSetting("Triage:RetryDelayMs", "0");
+        builder.ConfigureServices(services => services.AddSingleton<IChatClient>(Llm));
     }
 
     protected override void Dispose(bool disposing)

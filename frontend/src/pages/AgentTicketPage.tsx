@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import { TriagePanel } from "@/components/TriagePanel";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { AgentComposer } from "@/components/AgentComposer";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -11,7 +12,7 @@ export default function AgentTicketPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const back = `/queue?${new URLSearchParams(
-    ["status", "assignee"].flatMap((k) =>
+    ["status", "assignee", "category"].flatMap((k) =>
       params.get(k) ? [[k, params.get(k)!]] : []
     )
   )}`;
@@ -59,6 +60,7 @@ export default function AgentTicketPage() {
         {timeAgo(t.createdAt)}
       </p>
       <AssigneePicker ticketId={Number(t.id)} assignee={t.assignee ?? null} />
+      <TriagePanel ticketId={Number(t.id)} triage={t.triage} />
       {t.messages.map((m) => (
         <Card
           key={m.id}

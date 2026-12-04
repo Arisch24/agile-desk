@@ -524,6 +524,7 @@ export interface paths {
                 query?: {
                     status?: string;
                     assignee?: string;
+                    category?: string;
                 };
                 header?: never;
                 path?: never;
@@ -723,6 +724,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/tickets/{id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TriageOverrideRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentTicketDetail"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/agent/tickets/{id}/resolve": {
         parameters: {
             query?: never;
@@ -808,6 +868,7 @@ export interface components {
             updatedAt: string;
             customer: components["schemas"]["AgentCustomer"];
             assignee: null | components["schemas"]["AgentAssignee"];
+            triage: components["schemas"]["TriageInfo"];
             messages: components["schemas"]["AgentMessageDto"][];
         };
         AgentTicketSummary: {
@@ -819,6 +880,7 @@ export interface components {
             assigneeDisplayName: null | string;
             /** Format: date-time */
             createdAt: string;
+            triage: components["schemas"]["TriageInfo"];
         };
         AssignRequest: {
             agentId: null | string;
@@ -889,6 +951,8 @@ export interface components {
             id: string;
             displayName: string;
         };
+        /** @enum {unknown} */
+        TicketCategory: "Billing" | "Technical" | "Account" | "FeatureRequest" | "Other" | null;
         TicketDetail: {
             /** Format: int32 */
             id: number | string;
@@ -899,6 +963,10 @@ export interface components {
             assigneeDisplayName: null | string;
             messages: components["schemas"]["MessageDto"][];
         };
+        /** @enum {unknown} */
+        TicketPriority: "Low" | "Normal" | "High" | "Urgent" | null;
+        /** @enum {unknown} */
+        TicketSentiment: "Positive" | "Neutral" | "Negative" | null;
         /** @enum {unknown} */
         TicketStatus: "Open" | "Pending" | "Resolved";
         TicketSummary: {
@@ -911,6 +979,22 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        TriageInfo: {
+            category: null | components["schemas"]["TicketCategory"];
+            priority: null | components["schemas"]["TicketPriority"];
+            sentiment: null | components["schemas"]["TicketSentiment"];
+            categorySource: null | components["schemas"]["TriageSource"];
+            prioritySource: null | components["schemas"]["TriageSource"];
+            sentimentSource: null | components["schemas"]["TriageSource"];
+            rationale: null | string;
+        };
+        TriageOverrideRequest: {
+            category?: null | string;
+            priority?: null | string;
+            sentiment?: null | string;
+        };
+        /** @enum {unknown} */
+        TriageSource: "AI" | "Agent" | null;
     };
     responses: never;
     parameters: never;

@@ -3,6 +3,7 @@ using AgileDesk.Api;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,20 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
 builder.Services.AddHostedService<MigrationService>();
 builder.Services.AddValidation();
+
+// LLM provider = config (OpenAI-compatible endpoint). No key, no client: Tickets just stay Untriaged.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
+{
+    builder.Services.AddSingleton<IChatClient>(sp =>
+    {
+        var cfg = sp.GetRequiredService<IConfiguration>();
+        var options = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(cfg["Llm:Endpoint"]!) };
+        return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
+            .GetChatClient(cfg["Llm:Model"]!).AsIChatClient();
+    });
+}
+builder.Services.AddSingleton<TriageQueue>();
+builder.Services.AddHostedService<TriageWorker>();
 
 builder.Services.AddDataProtection().SetApplicationName("AgileDesk").PersistKeysToDbContext<AppDbContext>();
 builder.Services

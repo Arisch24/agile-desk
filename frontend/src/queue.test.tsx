@@ -51,6 +51,7 @@ test("Internal Note mode posts kind InternalNote and disables Send & resolve", a
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         customer: { displayName: "Pat", email: "p@x.example" },
+        triage: {},
         messages: [],
       }),
     "POST /api/agent/tickets/7/messages": () => {
@@ -83,4 +84,52 @@ test("Internal Note mode posts kind InternalNote and disables Send & resolve", a
     kind: "InternalNote",
     resolve: false,
   });
+});
+
+test("an AI-set Triage field shows the AI tag, then Agent after it is changed", async () => {
+  let source = "AI";
+  stubApi({
+    "GET /api/agent/tickets/7": () =>
+      Response.json({
+        id: 7,
+        subject: "Hi",
+        status: "Open",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        customer: { displayName: "Pat", email: "p@x.example" },
+        triage: {
+          category: "Billing",
+          priority: source === "AI" ? "Urgent" : "Low",
+          sentiment: "Neutral",
+          categorySource: "AI",
+          prioritySource: source,
+          sentimentSource: "AI",
+          rationale: "Charged twice.",
+        },
+        messages: [],
+      }),
+    "PATCH /api/agent/tickets/7/triage": () => {
+      source = "Agent";
+      return Response.json({});
+    },
+  });
+  renderAt(
+    <Routes>
+      <Route path="/queue/:id" element={<AgentTicketPage />} />
+    </Routes>,
+    "/queue/7"
+  );
+
+  await waitFor(() =>
+    expect(screen.getByTestId("source-priority").textContent).toBe("AI")
+  );
+  expect(screen.getByText(/Charged twice/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Priority"), {
+    target: { value: "Low" },
+  });
+
+  await waitFor(() =>
+    expect(screen.getByTestId("source-priority").textContent).toBe("Agent")
+  );
+  expect(screen.getByTestId("source-category").textContent).toBe("AI");
 });
