@@ -27,7 +27,7 @@ public static class TicketEndpoints
         var tickets = api.MapGroup("/tickets").RequireAuthorization(Policies.Customer);
 
         tickets.MapPost("/", async (
-            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TriageQueue triage) =>
+            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TriageQueue triage, TicketNotifier live) =>
         {
             var now = DateTimeOffset.UtcNow;
             var customerId = users.GetUserId(principal)!;
@@ -46,6 +46,7 @@ public static class TicketEndpoints
             db.Tickets.Add(ticket);
             await db.SaveChangesAsync();
             triage.Enqueue(ticket.Id); // Triage runs in the background; the Ticket is already saved.
+            await live.Changed(ticket.Id, customerId);
 
             var detail = await LoadDetail(db, ticket.Id, customerId);
             return Results.Created($"/api/tickets/{ticket.Id}", detail);
@@ -70,7 +71,7 @@ public static class TicketEndpoints
         }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
 
         tickets.MapPost("/{id:int}/messages", async (
-            int id, PostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+            int id, PostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
         {
             var customerId = users.GetUserId(principal)!;
             var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
@@ -82,11 +83,12 @@ public static class TicketEndpoints
                 AuthorId = customerId, Body = req.Body.Trim(), Kind = MessageKind.Reply, CreatedAt = DateTimeOffset.UtcNow,
             });
             await db.SaveChangesAsync();
+            await live.Changed(id, customerId);
             return Results.Ok(await LoadDetail(db, id, customerId));
         }).Produces<TicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
 
         tickets.MapPost("/{id:int}/resolve", async (
-            int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+            int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
         {
             var customerId = users.GetUserId(principal)!;
             var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
@@ -94,6 +96,7 @@ public static class TicketEndpoints
 
             ticket.Resolve(DateTimeOffset.UtcNow);
             await db.SaveChangesAsync();
+            await live.Changed(id, customerId);
             return Results.Ok(await LoadDetail(db, id, customerId));
         }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
     }

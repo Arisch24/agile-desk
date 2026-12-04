@@ -103,7 +103,7 @@ public static class AgentEndpoints
         }).Produces<AgentTicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
 
         tickets.MapPost("/{id:int}/messages", async (
-            int id, AgentPostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+            int id, AgentPostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
         {
             if (req.Kind == MessageKind.InternalNote && req.Resolve)
                 return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -118,11 +118,12 @@ public static class AgentEndpoints
                 AuthorId = users.GetUserId(principal)!, Body = req.Body.Trim(), Kind = req.Kind, CreatedAt = DateTimeOffset.UtcNow,
             }, req.Resolve);
             await db.SaveChangesAsync();
+            await live.Changed(id, ticket.CustomerId, customerSees: req.Kind != MessageKind.InternalNote);
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
 
         // Last write wins. "Take" is the UI sending the caller's own id.
-        tickets.MapPut("/{id:int}/assignee", async (int id, AssignRequest req, UserManager<AppUser> users, AppDbContext db) =>
+        tickets.MapPut("/{id:int}/assignee", async (int id, AssignRequest req, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
         {
             var ticket = await db.Tickets.FindAsync(id);
             if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
@@ -138,11 +139,12 @@ public static class AgentEndpoints
             }
             ticket.AssigneeId = req.AgentId;
             await db.SaveChangesAsync();
+            await live.Changed(id, ticket.CustomerId);
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
 
         // Partial update: only the fields sent change, and each changed field is marked as set by an Agent.
-        tickets.MapPatch("/{id:int}/triage", async (int id, TriageOverrideRequest req, AppDbContext db) =>
+        tickets.MapPatch("/{id:int}/triage", async (int id, TriageOverrideRequest req, AppDbContext db, TicketNotifier live) =>
         {
             var errors = new Dictionary<string, string[]>();
             TicketCategory? category = null; TicketPriority? priority = null; TicketSentiment? sentiment = null;
@@ -161,16 +163,18 @@ public static class AgentEndpoints
 
             ticket.OverrideTriage(category, priority, sentiment);
             await db.SaveChangesAsync();
+            await live.Changed(id, ticket.CustomerId, customerSees: false);
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
 
-        tickets.MapPost("/{id:int}/resolve", async (int id, AppDbContext db) =>
+        tickets.MapPost("/{id:int}/resolve", async (int id, AppDbContext db, TicketNotifier live) =>
         {
             var ticket = await db.Tickets.FindAsync(id);
             if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
 
             ticket.Resolve(DateTimeOffset.UtcNow);
             await db.SaveChangesAsync();
+            await live.Changed(id, ticket.CustomerId);
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
     }

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "react-router";
 import { api } from "./api/client";
 import { useMe } from "./auth";
+import { useLiveUpdates } from "@/live";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export default function Layout() {
   const me = useMe();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  useLiveUpdates(!!me.data);
 
   async function logout() {
     await api.POST("/api/auth/logout");
