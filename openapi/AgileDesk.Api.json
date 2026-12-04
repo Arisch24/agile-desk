@@ -336,6 +336,47 @@
         }
       }
     },
+    "/api/agent/staff": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffMember"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/agent/tickets": {
       "get": {
         "tags": [
@@ -344,6 +385,13 @@
         "parameters": [
           {
             "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignee",
             "in": "query",
             "schema": {
               "type": "string"
@@ -479,6 +527,67 @@
         }
       }
     },
+    "/api/agent/tickets/{id}/assignee": {
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTicketDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/agent/tickets/{id}/resolve": {
       "post": {
         "tags": [
@@ -519,29 +628,25 @@
           }
         }
       }
-    },
-    "/api/health": {
-      "get": {
-        "tags": [
-          "AgileDesk.Api"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
+      "AgentAssignee": {
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
       "AgentCustomer": {
         "required": [
           "displayName",
@@ -620,6 +725,7 @@
           "createdAt",
           "updatedAt",
           "customer",
+          "assignee",
           "messages"
         ],
         "type": "object",
@@ -649,6 +755,16 @@
           "customer": {
             "$ref": "#/components/schemas/AgentCustomer"
           },
+          "assignee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentAssignee"
+              }
+            ]
+          },
           "messages": {
             "type": "array",
             "items": {
@@ -663,6 +779,7 @@
           "subject",
           "status",
           "customerDisplayName",
+          "assigneeDisplayName",
           "createdAt"
         ],
         "type": "object",
@@ -684,9 +801,29 @@
           "customerDisplayName": {
             "type": "string"
           },
+          "assigneeDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AssignRequest": {
+        "required": [
+          "agentId"
+        ],
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -929,12 +1066,28 @@
           }
         }
       },
+      "StaffMember": {
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
       "TicketDetail": {
         "required": [
           "id",
           "subject",
           "status",
           "createdAt",
+          "assigneeDisplayName",
           "messages"
         ],
         "type": "object",
@@ -956,6 +1109,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "assigneeDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "messages": {
             "type": "array",

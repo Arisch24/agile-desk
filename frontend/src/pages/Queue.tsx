@@ -8,17 +8,20 @@ import { timeAgo } from "@/time";
 
 const filters = ["Open", "Pending", "Resolved", "All"] as const;
 type Filter = (typeof filters)[number];
+const assignees = ["all", "mine", "unassigned"] as const;
+const assigneeLabel = { all: "All", mine: "Mine", unassigned: "Unassigned" };
 
 export default function Queue() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("status");
   const status: Filter = filters.find((f) => f === requested) ?? "Open";
+  const assignee = assignees.find((a) => a === params.get("assignee")) ?? "all";
 
   const queue = useQuery({
-    queryKey: ["queue", status],
+    queryKey: ["queue", status, assignee],
     queryFn: async () => {
       const { data } = await api.GET("/api/agent/tickets", {
-        params: { query: { status } },
+        params: { query: { status, assignee } },
       });
       if (!data) throw new Error("Could not load the Queue");
       return data;
@@ -35,9 +38,22 @@ export default function Queue() {
             variant={f === status ? "default" : "outline"}
             size="sm"
             aria-pressed={f === status}
-            onClick={() => setParams({ status: f })}
+            onClick={() => setParams({ status: f, assignee })}
           >
             {f}
+          </Button>
+        ))}
+      </div>
+      <div className="flex gap-2" role="group" aria-label="Assignee filter">
+        {assignees.map((a) => (
+          <Button
+            key={a}
+            variant={a === assignee ? "default" : "outline"}
+            size="sm"
+            aria-pressed={a === assignee}
+            onClick={() => setParams({ status, assignee: a })}
+          >
+            {assigneeLabel[a]}
           </Button>
         ))}
       </div>
@@ -49,7 +65,10 @@ export default function Queue() {
         </p>
       )}
       {queue.data?.map((t) => (
-        <Link key={t.id} to={`/queue/${t.id}?status=${status}`}>
+        <Link
+          key={t.id}
+          to={`/queue/${t.id}?status=${status}&assignee=${assignee}`}
+        >
           <Card>
             <CardContent className="flex items-center justify-between gap-3">
               <div>
@@ -57,7 +76,8 @@ export default function Queue() {
                   #{t.id} {t.subject}
                 </p>
                 <p className="text-sm text-neutral-500">
-                  {t.customerDisplayName} · {timeAgo(t.createdAt)}
+                  {t.customerDisplayName} · {timeAgo(t.createdAt)} ·{" "}
+                  {t.assigneeDisplayName ?? "Unassigned"}
                 </p>
               </div>
               <StatusBadge status={t.status} />

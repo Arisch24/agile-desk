@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import { AssigneePicker } from "@/components/AssigneePicker";
 import { AgentComposer } from "@/components/AgentComposer";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +10,11 @@ import { timeAgo } from "@/time";
 export default function AgentTicketPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const back = `/queue${params.get("status") ? `?status=${params.get("status")}` : ""}`;
+  const back = `/queue?${new URLSearchParams(
+    ["status", "assignee"].flatMap((k) =>
+      params.get(k) ? [[k, params.get(k)!]] : []
+    )
+  )}`;
 
   const ticket = useQuery({
     queryKey: ["queue", "ticket", id],
@@ -53,6 +58,7 @@ export default function AgentTicketPage() {
         {t.customer.displayName} ({t.customer.email}) · raised{" "}
         {timeAgo(t.createdAt)}
       </p>
+      <AssigneePicker ticketId={Number(t.id)} assignee={t.assignee ?? null} />
       {t.messages.map((m) => (
         <Card
           key={m.id}

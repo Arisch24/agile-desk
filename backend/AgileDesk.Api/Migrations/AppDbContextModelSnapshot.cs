@@ -139,6 +139,9 @@ namespace AgileDesk.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssigneeId")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -160,6 +163,8 @@ namespace AgileDesk.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssigneeId", "Status");
 
                     b.HasIndex("CustomerId", "UpdatedAt");
 
@@ -340,11 +345,18 @@ namespace AgileDesk.Api.Migrations
 
             modelBuilder.Entity("AgileDesk.Api.Ticket", b =>
                 {
+                    b.HasOne("AgileDesk.Api.AppUser", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AgileDesk.Api.AppUser", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Assignee");
 
                     b.Navigation("Customer");
                 });

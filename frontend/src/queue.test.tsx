@@ -29,10 +29,14 @@ test("clicking a Status filter updates ?status= and requests that Status", async
   fireEvent.click(screen.getByRole("button", { name: "Pending" }));
 
   expect(await screen.findByText("No Pending Tickets")).toBeTruthy();
-  expect(screen.getByTestId("search").textContent).toBe("?status=Pending");
+  expect(screen.getByTestId("search").textContent).toBe(
+    "?status=Pending&assignee=all"
+  );
   const urls = vi.mocked(fetch).mock.calls.map(([req]) => (req as Request).url);
   expect(
-    urls.some((u) => u.includes("/api/agent/tickets?status=Pending"))
+    urls.some((u) =>
+      u.includes("/api/agent/tickets?status=Pending&assignee=all")
+    )
   ).toBe(true);
 });
 

@@ -16,6 +16,9 @@ public class Ticket
     public AppUser Customer { get; set; } = null!;
     public string Subject { get; set; } = "";
     public TicketStatus Status { get; set; } = TicketStatus.Open;
+    // Optional: any Agent may take, hand over or clear it. Only staff accounts are ever assigned.
+    public string? AssigneeId { get; set; }
+    public AppUser? Assignee { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<Message> Messages { get; set; } = [];
