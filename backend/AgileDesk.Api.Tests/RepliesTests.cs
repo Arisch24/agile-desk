@@ -159,4 +159,18 @@ public class RepliesTests(ApiFactory factory)
         var mine = (await customer.GetFromJsonAsync<List<TicketSummary>>("/api/tickets/mine"))!;
         Assert.Equal(first, mine[0].Id);
     }
+
+    [Fact]
+    public async Task Internal_Notes_dont_reorder_the_Customers_list()
+    {
+        var customer = await Customer();
+        var agent = await factory.As("Agent");
+        var older = await Raise(customer);
+        var newer = await Raise(customer);
+
+        await AgentPost(agent, older, "InternalNote");
+
+        var mine = (await customer.GetFromJsonAsync<List<TicketSummary>>("/api/tickets/mine"))!;
+        Assert.Equal(newer, mine[0].Id);
+    }
 }

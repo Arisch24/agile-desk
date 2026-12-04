@@ -24,8 +24,9 @@ public class Ticket
     public void Post(Message message, bool resolve = false)
     {
         Messages.Add(message);
-        UpdatedAt = message.CreatedAt;
+        // Internal Notes don't touch UpdatedAt: Customers sort by it and must not see staff activity.
         if (message.Kind == MessageKind.InternalNote) return;
+        UpdatedAt = message.CreatedAt;
         Status = message.AuthorId == CustomerId ? TicketStatus.Open
             : resolve ? TicketStatus.Resolved
             : TicketStatus.Pending;
