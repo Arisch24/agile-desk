@@ -8,7 +8,20 @@ public class FakeChatClient : IChatClient
 {
     private readonly Dictionary<string, Func<int, string>> _scripts = new();
     private readonly Dictionary<string, int> _calls = new();
+    private readonly Dictionary<string, Func<int, string>> _suggestScripts = new();
+    private readonly Dictionary<string, int> _suggestCalls = new();
     public List<IList<ChatMessage>> Prompts { get; } = [];
+
+    // Same idea for Suggested Replies, kept apart so a Ticket's Triage call never uses up a suggestion script.
+    public void WhenSuggest(string subject, Func<int, string> script)
+    {
+        lock (_scripts) _suggestScripts[subject] = script;
+    }
+
+    public int SuggestCalls(string subject)
+    {
+        lock (_scripts) return _suggestCalls.GetValueOrDefault(subject);
+    }
 
     // Called with the 1-based attempt number; return the raw model text or throw.
     public void When(string subject, Func<int, string> script)
@@ -26,6 +39,20 @@ public class FakeChatClient : IChatClient
     {
         var list = messages.ToList();
         var user = list.Last().Text;
+        if (list[0].Text.Contains(Suggesting.SystemMarker))
+        {
+            Func<int, string>? suggest;
+            int n;
+            lock (_scripts)
+            {
+                Prompts.Add(list);
+                var key = _suggestScripts.Keys.FirstOrDefault(k => user.Contains($"Subject: {k}"));
+                suggest = key is null ? null : _suggestScripts[key];
+                n = key is null ? 0 : _suggestCalls[key] = _suggestCalls.GetValueOrDefault(key) + 1;
+            }
+            if (suggest is null) throw new HttpRequestException("LLM unavailable");
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, suggest(n))));
+        }
         Func<int, string>? script;
         int attempt;
         lock (_scripts)

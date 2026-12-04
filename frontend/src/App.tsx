@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import MyTickets from "./pages/MyTickets";
 import NewTicket from "./pages/NewTicket";
 import Queue from "./pages/Queue";
+import KbArticle from "./pages/KbArticle";
 import KnowledgeBase from "./pages/KnowledgeBase";
 import Staff from "./pages/Staff";
 import Signup from "./pages/Signup";
@@ -34,6 +35,7 @@ export default function App() {
         <Route element={<RequireRole roles={["Agent", "Admin"]} />}>
           <Route path="queue" element={<Queue />} />
           <Route path="queue/:id" element={<AgentTicketPage />} />
+          <Route path="kb/:id" element={<KbArticle />} />
         </Route>
         <Route element={<RequireRole roles={["Admin"]} />}>
           <Route path="staff" element={<Staff />} />

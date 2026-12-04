@@ -87,7 +87,21 @@ public class QuotaTests(ApiFactory factory)
     {
         // Start today's count from zero so the cap of 1 means exactly one call in this test.
         using (var scope = factory.Services.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<AppDbContext>().LlmUsages.ExecuteDeleteAsync();
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            // Earlier tests' Triage may still be running in the background and spending the shared counter: let it finish.
+            for (int last = -1, i = 0; i < 50; i++)
+            {
+                var now = await db.LlmUsages.SumAsync(u => u.Calls);
+                if (now == last) break;
+                last = now;
+                await Task.Delay(300);
+            }
+            await db.LlmUsages.ExecuteDeleteAsync();
+            // Other tests' leftovers (Untriaged Tickets, Pending Articles) would be re-queued by the new host and take its one call.
+            await db.Tickets.ExecuteUpdateAsync(s => s.SetProperty(t => t.TriageAttempts, Triaging.MaxAttempts));
+            await db.KbArticles.Where(a => a.Status == KbStatus.Pending).ExecuteUpdateAsync(s => s.SetProperty(a => a.EmbedAttempts, Kb.MaxEmbedAttempts));
+        }
         var host = With(("Llm:DailyCallCap", "1"));
         var good = """{"category":"Billing","priority":"Low","sentiment":"Neutral","rationale":"x"}""";
         factory.Llm.When("Cap first", _ => good);
