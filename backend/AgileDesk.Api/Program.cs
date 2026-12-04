@@ -28,6 +28,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
             .GetChatClient(cfg["Llm:Model"]!).AsIChatClient();
     });
 }
+builder.Services.AddSingleton<LlmBudget>();
 builder.Services.AddSingleton<TriageQueue>();
 builder.Services.AddHostedService<TriageWorker>();
 
