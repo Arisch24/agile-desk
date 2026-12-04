@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Keep startup free of side effects (DB, network): build-time OpenAPI generation runs this file.
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
+    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default"), o => o.UseVector()));
 builder.Services.AddHostedService<MigrationService>();
 builder.Services.AddValidation();
 builder.Services.AddSignalR();
@@ -27,7 +27,17 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
         return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
             .GetChatClient(cfg["Llm:Model"]!).AsIChatClient();
     });
+    builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+    {
+        var cfg = sp.GetRequiredService<IConfiguration>();
+        var options = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(cfg["Llm:Endpoint"]!) };
+        return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
+            .GetEmbeddingClient(cfg["Llm:EmbeddingModel"] ?? "gemini-embedding-001").AsIEmbeddingGenerator();
+    });
 }
+builder.Services.AddSingleton<LlmBudget>();
+builder.Services.AddSingleton<KbQueue>();
+builder.Services.AddHostedService<KbWorker>();
 builder.Services.AddSingleton<TriageQueue>();
 builder.Services.AddHostedService<TriageWorker>();
 
@@ -108,6 +118,7 @@ api.MapAuth();
 api.MapTickets();
 api.MapAgent();
 api.MapAdmin();
+api.MapKb();
 app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {

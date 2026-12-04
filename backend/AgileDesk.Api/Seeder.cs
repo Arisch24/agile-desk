@@ -21,7 +21,7 @@ public static class Seeder
 {
     // Idempotent: creates missing Roles and accounts, never resets an existing account.
     public static async Task SeedAsync(
-        UserManager<AppUser> users, RoleManager<IdentityRole> roles, IConfiguration config, ILogger logger)
+        UserManager<AppUser> users, RoleManager<IdentityRole> roles, AppDbContext db, IConfiguration config, ILogger logger)
     {
         foreach (var role in Roles.All)
             if (!await roles.RoleExistsAsync(role))
@@ -37,6 +37,8 @@ public static class Seeder
         // Public on purpose: the login page lists these so anyone can try each Role.
         foreach (var demo in DemoAccount.FromConfig(config))
             await EnsureAsync(users, demo.Email, demo.Password, demo.DisplayName, demo.Role, isDemo: true);
+
+        await KbSeed.SeedAsync(db, config);
     }
 
     private static async Task EnsureAsync(

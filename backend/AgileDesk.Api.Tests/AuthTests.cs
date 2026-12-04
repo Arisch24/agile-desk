@@ -131,7 +131,7 @@ public class AuthTests(ApiFactory factory)
         var before = (await users.GetUsersInRoleAsync("Admin")).Count;
         var config = new ConfigurationBuilder().Build();
 
-        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), config, NullLogger.Instance);
+        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), scope.ServiceProvider.GetRequiredService<AppDbContext>(), config, NullLogger.Instance);
 
         Assert.Equal(before, (await users.GetUsersInRoleAsync("Admin")).Count);
     }
@@ -163,7 +163,7 @@ public class AuthTests(ApiFactory factory)
         }).Build(); // Demo:Enabled unset = off
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
 
-        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), config, NullLogger.Instance);
+        await Seeder.SeedAsync(users, scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), scope.ServiceProvider.GetRequiredService<AppDbContext>(), config, NullLogger.Instance);
 
         Assert.Null(await users.FindByEmailAsync("should-not-exist@test.example"));
     }
