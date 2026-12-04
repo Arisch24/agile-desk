@@ -85,3 +85,10 @@ public class Message
     public MessageKind Kind { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+// Calls made to the LLM per UTC day, persisted so a sleeping host can't reset the global cap.
+public class LlmUsage
+{
+    public DateOnly Day { get; set; }
+    public int Calls { get; set; }
+}

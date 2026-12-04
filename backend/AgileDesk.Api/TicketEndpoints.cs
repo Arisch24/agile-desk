@@ -27,10 +27,21 @@ public static class TicketEndpoints
         var tickets = api.MapGroup("/tickets").RequireAuthorization(Policies.Customer);
 
         tickets.MapPost("/", async (
-            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TriageQueue triage, TicketNotifier live) =>
+            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db,
+            TriageQueue triage, TicketNotifier live, IConfiguration config) =>
         {
             var now = DateTimeOffset.UtcNow;
-            var customerId = users.GetUserId(principal)!;
+            var customer = (await users.GetUserAsync(principal))!;
+            var customerId = customer.Id;
+
+            // The shared demo Customer gets a higher cap: every visitor uses the same account.
+            var cap = customer.IsDemo ? config.GetValue("Limits:DemoTicketsPerDay", 50) : config.GetValue("Limits:TicketsPerDay", 10);
+            var midnight = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+            if (await db.Tickets.CountAsync(t => t.CustomerId == customerId && t.CreatedAt >= midnight) >= cap)
+                return Results.Problem(
+                    $"You've reached today's limit of {cap} Tickets. Try again tomorrow (UTC).",
+                    statusCode: StatusCodes.Status429TooManyRequests);
+
             var ticket = new Ticket
             {
                 CustomerId = customerId,
@@ -50,7 +61,8 @@ public static class TicketEndpoints
 
             var detail = await LoadDetail(db, ticket.Id, customerId);
             return Results.Created($"/api/tickets/{ticket.Id}", detail);
-        }).Produces<TicketDetail>(StatusCodes.Status201Created).ProducesValidationProblem();
+        }).Produces<TicketDetail>(StatusCodes.Status201Created).ProducesValidationProblem()
+          .ProducesProblem(StatusCodes.Status429TooManyRequests).RequireRateLimiting("tickets");
 
         // shortcut: unpaged; add cursor paging when a Customer can plausibly have > 100 Tickets.
         tickets.MapGet("/mine", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>

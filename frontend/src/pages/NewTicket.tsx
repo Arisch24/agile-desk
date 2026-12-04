@@ -17,10 +17,11 @@ export default function NewTicket() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { data, error } = await api.POST("/api/tickets", {
+    const { data, error, response } = await api.POST("/api/tickets", {
       body: { subject, message },
     });
-    if (error || !data) return setErrors(errorMessages(error));
+    // A bodyless failure leaves `error` undefined, so check the status. The form keeps what was typed.
+    if (!response.ok || !data) return setErrors(errorMessages(error));
     await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     navigate(`/tickets/${data.id}`);
   }

@@ -97,6 +97,19 @@ namespace AgileDesk.Api.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("AgileDesk.Api.LlmUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("LlmUsages");
+                });
+
             modelBuilder.Entity("AgileDesk.Api.Message", b =>
                 {
                     b.Property<int>("Id")

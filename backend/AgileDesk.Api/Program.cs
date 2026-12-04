@@ -71,6 +71,14 @@ builder.Services.AddRateLimiter(o =>
     o.OnRejected = (ctx, _) => new ValueTask(Results.Problem(
         detail: "Too many attempts. Wait a minute and try again.",
         statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(ctx.HttpContext));
+    // Raising a Ticket costs an LLM call: slow bursts per visitor IP.
+    o.AddPolicy("tickets", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimit:TicketsPerMinute", 5),
+            Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions

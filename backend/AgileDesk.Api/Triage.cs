@@ -132,6 +132,26 @@ public class TriageWorker(
         }
     }
 
+    private DateOnly _warnedDay;
+
+    // Takes one of today's global LLM calls. False at the cap: the Ticket just stays Untriaged for an Agent.
+    private async Task<bool> TakeCall(AppDbContext db, CancellationToken ct)
+    {
+        var cap = config.GetValue("Llm:DailyCallCap", 200);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // One atomic statement: insert today's row, or add 1 while still under the cap.
+        var taken = cap > 0 && await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "LlmUsages" ("Day", "Calls") VALUES ({today}, 1)
+            ON CONFLICT ("Day") DO UPDATE SET "Calls" = "LlmUsages"."Calls" + 1 WHERE "LlmUsages"."Calls" < {cap}
+            """, ct) > 0;
+        if (!taken && _warnedDay != today)
+        {
+            _warnedDay = today;
+            log.LogWarning("Daily LLM call cap ({Cap}) reached; new Tickets stay Untriaged until tomorrow (UTC).", cap);
+        }
+        return taken;
+    }
+
     private async Task Triage(int id, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
@@ -147,6 +167,7 @@ public class TriageWorker(
                 .Select(x => new { x.Subject, x.TriageAttempts, First = x.Messages.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).First().Body })
                 .FirstOrDefaultAsync(ct);
             if (t is null || t.TriageAttempts >= Triaging.MaxAttempts) return;
+            if (!await TakeCall(db, ct)) return; // doesn't consume an attempt
             await db.Tickets.Where(x => x.Id == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.TriageAttempts, x => x.TriageAttempts + 1), ct);
 
