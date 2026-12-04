@@ -178,4 +178,123 @@ public class TriageTests(ApiFactory factory)
         Assert.DoesNotContain(billing, await Ids("category=untriaged"));
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await agent.GetAsync("/api/agent/tickets?category=Sales")).StatusCode);
     }
+
+    private static Task<HttpResponseMessage> Override(HttpClient agent, int id, object body) =>
+        agent.PatchAsJsonAsync($"/api/agent/tickets/{id}/triage", body);
+
+    [Fact]
+    public async Task An_Agent_can_triage_an_Untriaged_Ticket_by_hand_one_field_at_a_time()
+    {
+        var (_, id) = await Raise("m-hand"); // no script: the AI is down
+        var agent = await factory.As("Agent");
+        await WaitFor(() => Task.FromResult(factory.Llm.Prompts.Count(p => p.Last().Text.Contains("Subject: m-hand")) >= 3));
+
+        (await Override(agent, id, new { priority = "High" })).EnsureSuccessStatusCode();
+        var partial = (await Detail(agent, id)).Triage;
+        Assert.Equal((TicketPriority.High, TriageSource.Agent, (TicketCategory?)null), (partial.Priority, partial.PrioritySource, partial.Category));
+
+        (await Override(agent, id, new { category = "Account", sentiment = "Neutral" })).EnsureSuccessStatusCode();
+        var all = (await Detail(agent, id)).Triage;
+        Assert.Equal((TicketCategory.Account, TicketSentiment.Neutral, TicketPriority.High), (all.Category, all.Sentiment, all.Priority));
+
+        // Fully triaged by hand: it leaves the Untriaged group.
+        var untriaged = (await agent.GetFromJsonAsync<List<AgentTicketSummary>>("/api/agent/tickets?category=untriaged&status=All"))!;
+        Assert.DoesNotContain(untriaged, t => t.Id == id);
+    }
+
+    [Fact]
+    public async Task An_override_changes_only_what_was_sent_and_keeps_the_AI_rationale()
+    {
+        factory.Llm.When("m-keep", _ => Good);
+        var (_, id) = await Raise("m-keep");
+        var agent = await factory.As("Agent");
+        await TriagedDetail(id);
+
+        (await Override(agent, id, new { priority = "Low" })).EnsureSuccessStatusCode();
+
+        var t = (await Detail(agent, id)).Triage;
+        Assert.Equal((TicketPriority.Low, TriageSource.Agent), (t.Priority, t.PrioritySource));
+        Assert.Equal((TicketCategory.Billing, TriageSource.AI), (t.Category, t.CategorySource));
+        Assert.Equal((TicketSentiment.Negative, TriageSource.AI), (t.Sentiment, t.SentimentSource));
+        Assert.Equal("Charged twice.", t.Rationale);
+    }
+
+    [Fact]
+    public async Task Sending_an_unchanged_value_keeps_the_AI_source()
+    {
+        factory.Llm.When("m-same", _ => Good);
+        var (_, id) = await Raise("m-same");
+        var agent = await factory.As("Agent");
+        await TriagedDetail(id);
+
+        (await Override(agent, id, new { priority = "Urgent" })).EnsureSuccessStatusCode();
+
+        Assert.Equal(TriageSource.AI, (await Detail(agent, id)).Triage.PrioritySource);
+    }
+
+    [Fact]
+    public async Task A_late_AI_result_never_overwrites_an_Agents_choice()
+    {
+        var gate = new ManualResetEventSlim();
+        factory.Llm.When("m-race", _ => { gate.Wait(TimeSpan.FromSeconds(10)); return Good; });
+        var (_, id) = await Raise("m-race");
+        var agent = await factory.As("Agent");
+
+        (await Override(agent, id, new { priority = "Low" })).EnsureSuccessStatusCode(); // while the AI is "thinking"
+        gate.Set();
+        await WaitFor(async () => (await Detail(agent, id)).Triage.Category is not null);
+
+        var t = (await Detail(agent, id)).Triage;
+        Assert.Equal((TicketPriority.Low, TriageSource.Agent), (t.Priority, t.PrioritySource));
+        Assert.Equal((TicketCategory.Billing, TriageSource.AI), (t.Category, t.CategorySource));
+    }
+
+    [Theory]
+    [InlineData("""{"priority":"Critical"}""")]
+    [InlineData("""{"category":"Sales"}""")]
+    [InlineData("""{"sentiment":"1"}""")]
+    [InlineData("""{"priority":"99"}""")]
+    [InlineData("""{}""")]
+    public async Task Invalid_overrides_are_400_and_change_nothing(string json)
+    {
+        factory.Llm.When("m-bad", _ => Good);
+        var (_, id) = await Raise("m-bad");
+        var agent = await factory.As("Agent");
+        await TriagedDetail(id);
+
+        var res = await agent.PatchAsync($"/api/agent/tickets/{id}/triage",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, res.StatusCode);
+        var t = (await Detail(agent, id)).Triage;
+        Assert.Equal((TicketPriority.Urgent, TriageSource.AI), (t.Priority, t.PrioritySource));
+    }
+
+    [Fact]
+    public async Task Customers_cannot_override_and_missing_Tickets_are_404()
+    {
+        var (customer, id) = await Raise("m-roles");
+        var agent = await factory.As("Agent");
+
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await Override(customer, id, new { priority = "Low" })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await Override(factory.CreateClient(), id, new { priority = "Low" })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await Override(agent, 99999999, new { priority = "Low" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admins_can_override_too_and_an_override_re_sorts_the_Queue()
+    {
+        factory.Llm.When("m-sort-a", _ => Good);
+        factory.Llm.When("m-sort-b", _ => Good);
+        var (_, a) = await Raise("m-sort-a");
+        var (_, b) = await Raise("m-sort-b");
+        await TriagedDetail(a);
+        await TriagedDetail(b);
+        var admin = await factory.As("Admin");
+
+        (await Override(admin, a, new { priority = "Low" })).EnsureSuccessStatusCode();
+
+        var ids = (await admin.GetFromJsonAsync<List<AgentTicketSummary>>("/api/agent/tickets"))!.Select(t => t.Id).ToList();
+        Assert.True(ids.IndexOf(b) < ids.IndexOf(a));
+    }
 }

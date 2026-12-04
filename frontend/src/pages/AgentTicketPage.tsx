@@ -60,7 +60,7 @@ export default function AgentTicketPage() {
         {timeAgo(t.createdAt)}
       </p>
       <AssigneePicker ticketId={Number(t.id)} assignee={t.assignee ?? null} />
-      <TriagePanel triage={t.triage} />
+      <TriagePanel ticketId={Number(t.id)} triage={t.triage} />
       {t.messages.map((m) => (
         <Card
           key={m.id}

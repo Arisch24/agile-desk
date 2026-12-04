@@ -58,7 +58,7 @@ public static class Triaging
     }
 
     // By name only: Enum.TryParse would also accept "1" or "7".
-    private static bool TryName<T>(string? text, out T value) where T : struct, Enum
+    public static bool TryName<T>(string? text, out T value) where T : struct, Enum
     {
         var name = Enum.GetNames<T>().FirstOrDefault(n => n.Equals(text, StringComparison.OrdinalIgnoreCase));
         value = name is null ? default : Enum.Parse<T>(name);

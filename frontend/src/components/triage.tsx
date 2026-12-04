@@ -13,6 +13,10 @@ const priorityVariant = {
   Urgent: "destructive",
 } as const;
 
+// AI calls are marked so Agents can spot the ones worth double-checking.
+const Source = ({ source }: { source?: string | null }) =>
+  source === "AI" ? <span title="Set by AI"> · AI</span> : null;
+
 // Compact scan row for the Queue. Unset fields show as "Untriaged" once, not three blanks.
 export function TriageBadges({ triage }: { triage: Triage }) {
   const { category, priority, sentiment } = triage;
@@ -21,10 +25,23 @@ export function TriageBadges({ triage }: { triage: Triage }) {
   return (
     <div className="flex flex-wrap gap-1">
       {priority && (
-        <Badge variant={priorityVariant[priority]}>{priority}</Badge>
+        <Badge variant={priorityVariant[priority]}>
+          {priority}
+          <Source source={triage.prioritySource} />
+        </Badge>
       )}
-      {category && <Badge variant="secondary">{categoryLabel(category)}</Badge>}
-      {sentiment && <Badge variant="outline">{sentiment}</Badge>}
+      {category && (
+        <Badge variant="secondary">
+          {categoryLabel(category)}
+          <Source source={triage.categorySource} />
+        </Badge>
+      )}
+      {sentiment && (
+        <Badge variant="outline">
+          {sentiment}
+          <Source source={triage.sentimentSource} />
+        </Badge>
+      )}
     </div>
   );
 }
