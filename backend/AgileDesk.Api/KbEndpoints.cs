@@ -55,7 +55,10 @@ public static class KbEndpoints
             var now = DateTimeOffset.UtcNow;
             var cap = config.GetValue("Limits:KbUploadsPerDay", 20);
             var midnight = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
-            if (await db.KbArticles.CountAsync(a => a.CreatedById == caller.Id && a.CreatedAt >= midnight) >= cap)
+            // Demo accounts are public and a demo Admin can mint more demo Admins, so they share one pool.
+            var isDemo = caller.IsDemo;
+            if (await db.KbArticles.CountAsync(a => a.CreatedAt >= midnight &&
+                    (isDemo ? a.IsDemo && a.CreatedById != null : a.CreatedById == caller.Id)) >= cap)
                 return Results.Problem(
                     $"You've reached today's limit of {cap} uploads. Try again tomorrow (UTC).",
                     statusCode: StatusCodes.Status429TooManyRequests);

@@ -162,6 +162,28 @@ public class KbTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Demo_Admins_share_one_upload_pool_even_when_one_mints_another()
+    {
+        var host = factory.WithWebHostBuilder(b => b.UseSetting("Limits:KbUploadsPerDay", "1"));
+        var demo = host.CreateClient();
+        var accounts = await demo.GetFromJsonAsync<List<DemoAccount>>("/api/auth/demo-accounts");
+        var login = accounts!.Single(a => a.Role == "Admin");
+        (await demo.PostAsJsonAsync("/api/auth/login", new { login.Email, login.Password })).EnsureSuccessStatusCode();
+        var email = $"{Guid.NewGuid():N}@test.example";
+        (await demo.PostAsJsonAsync("/api/admin/staff", new { email, displayName = "Minted", password = "Passw0rdTest" })).EnsureSuccessStatusCode();
+        var minted = (await demo.GetFromJsonAsync<List<StaffRow>>("/api/admin/staff"))!.Single(r => r.Email == email);
+        (await demo.PostAsync($"/api/admin/staff/{minted.Id}/promote", null)).EnsureSuccessStatusCode();
+        var other = host.CreateClient();
+        (await other.PostAsJsonAsync("/api/auth/login", new { email, password = "Passw0rdTest" })).EnsureSuccessStatusCode();
+
+        // Earlier tests may already have used today's demo pool; the first upload may or may not fit, the next never does.
+        await demo.PostAsJsonAsync("/api/admin/kb", new { title = Title(), body = "one" });
+        var second = await other.PostAsJsonAsync("/api/admin/kb", new { title = Title(), body = "two" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
+    [Fact]
     public async Task The_demo_Articles_are_seeded_and_get_embedded()
     {
         var admin = await RealAdmin();
