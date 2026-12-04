@@ -71,7 +71,7 @@ public static class AuthEndpoints
             .Produces<List<DemoAccount>>();
     }
 
-    private static Dictionary<string, string[]> ToErrors(IdentityResult result) =>
+    internal static Dictionary<string, string[]> ToErrors(IdentityResult result) =>
         result.Errors
             .GroupBy(e => e.Code.Contains("Password") ? "password" : e.Code.Contains("Email") || e.Code.Contains("UserName") ? "email" : "")
             .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());

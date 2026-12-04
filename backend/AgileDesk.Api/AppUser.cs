@@ -8,6 +8,9 @@ public class AppUser : IdentityUser
 
     // Seeded public demo account (reset nightly, protected from the demo Admin in #11). Sees every Ticket like any staff.
     public bool IsDemo { get; set; }
+
+    // Set = deactivated: can't sign in, never deleted so Ticket history keeps its authors.
+    public DateTimeOffset? DeactivatedAt { get; set; }
 }
 
 public static class Roles

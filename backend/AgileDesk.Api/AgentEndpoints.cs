@@ -39,7 +39,7 @@ public static class AgentEndpoints
         api.MapGet("/agent/staff", async (UserManager<AppUser> users) =>
         {
             var staff = (await users.GetUsersInRoleAsync(Roles.Agent)).Concat(await users.GetUsersInRoleAsync(Roles.Admin));
-            return staff.DistinctBy(u => u.Id).OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
+            return staff.Where(u => u.DeactivatedAt is null).DistinctBy(u => u.Id).OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
                 .Select(u => new StaffMember(u.Id, u.DisplayName)).ToList();
         }).RequireAuthorization(Policies.Agent).Produces<List<StaffMember>>();
 
@@ -131,7 +131,7 @@ public static class AgentEndpoints
             if (req.AgentId is not null)
             {
                 var target = await users.FindByIdAsync(req.AgentId);
-                if (target is null || !(await users.IsInRoleAsync(target, Roles.Agent) || await users.IsInRoleAsync(target, Roles.Admin)))
+                if (target is null || target.DeactivatedAt is not null || !(await users.IsInRoleAsync(target, Roles.Agent) || await users.IsInRoleAsync(target, Roles.Admin)))
                     return Results.ValidationProblem(new Dictionary<string, string[]>
                     {
                         ["agentId"] = ["Tickets can only be assigned to an Agent or Admin."],
