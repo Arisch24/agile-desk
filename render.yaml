@@ -27,3 +27,6 @@ services:
         sync: false
       - key: Seed__AdminPassword
         sync: false
+      # Gemini key (OpenAI-compatible endpoint is in appsettings.json). Unset = Triage skipped.
+      - key: Llm__ApiKey
+        sync: false

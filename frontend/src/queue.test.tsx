@@ -51,6 +51,7 @@ test("Internal Note mode posts kind InternalNote and disables Send & resolve", a
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         customer: { displayName: "Pat", email: "p@x.example" },
+        triage: {},
         messages: [],
       }),
     "POST /api/agent/tickets/7/messages": () => {

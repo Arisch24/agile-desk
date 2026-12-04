@@ -8,7 +8,7 @@ namespace AgileDesk.Api;
 // Agent DTOs are separate from the Customer ones on purpose: Internal Notes (#6) and Triage fields (#8)
 // get added here only, so a Customer response can't leak them through a forgotten filter.
 public record AgentTicketSummary(
-    int Id, string Subject, TicketStatus Status, string CustomerDisplayName, string? AssigneeDisplayName, DateTimeOffset CreatedAt);
+    int Id, string Subject, TicketStatus Status, string CustomerDisplayName, string? AssigneeDisplayName, DateTimeOffset CreatedAt, TriageInfo Triage);
 
 public record StaffMember(string Id, string DisplayName);
 
@@ -26,7 +26,7 @@ public record AgentPostMessageRequest(
 
 public record AgentTicketDetail(
     int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    AgentCustomer Customer, AgentAssignee? Assignee, List<AgentMessageDto> Messages);
+    AgentCustomer Customer, AgentAssignee? Assignee, TriageInfo Triage, List<AgentMessageDto> Messages);
 
 public static class AgentEndpoints
 {
@@ -44,7 +44,7 @@ public static class AgentEndpoints
         var tickets = api.MapGroup("/agent/tickets").RequireAuthorization(Policies.Agent);
 
         // shortcut: unpaged; add paging when the Queue plausibly exceeds a few hundred Tickets.
-        tickets.MapGet("/", async (string? status, string? assignee, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        tickets.MapGet("/", async (string? status, string? assignee, string? category, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
         {
             status ??= "Open";
             var all = status.Equals("All", StringComparison.OrdinalIgnoreCase);
@@ -61,6 +61,19 @@ public static class AgentEndpoints
                 {
                     ["assignee"] = ["Assignee must be mine, unassigned or all."],
                 });
+
+            var untriagedOnly = "untriaged".Equals(category, StringComparison.OrdinalIgnoreCase);
+            TicketCategory? wantedCategory = null;
+            if (category is not null && !untriagedOnly)
+            {
+                if (!Enum.TryParse<TicketCategory>(category, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["category"] = ["Category must be Billing, Technical, Account, FeatureRequest, Other or Untriaged."],
+                    });
+                wantedCategory = parsed;
+            }
+
             var me = users.GetUserId(principal)!;
             var mine = assignee.Equals("mine", StringComparison.OrdinalIgnoreCase);
             var unassigned = assignee.Equals("unassigned", StringComparison.OrdinalIgnoreCase);
@@ -69,8 +82,13 @@ public static class AgentEndpoints
                 .Where(t => wanted == null || t.Status == wanted)
                 .Where(t => !mine || t.AssigneeId == me)
                 .Where(t => !unassigned || t.AssigneeId == null)
-                .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
-                .Select(t => new AgentTicketSummary(t.Id, t.Subject, t.Status, t.Customer.DisplayName, t.Assignee == null ? null : t.Assignee.DisplayName, t.CreatedAt))
+                .Where(t => wantedCategory == null || t.Category == wantedCategory)
+                .Where(t => !untriagedOnly || t.Category == null || t.Priority == null || t.Sentiment == null)
+                // Untriaged first so nothing the AI missed is overlooked, then Priority (Urgent first), then oldest.
+                .OrderByDescending(t => t.Category == null || t.Priority == null || t.Sentiment == null)
+                .ThenByDescending(t => t.Priority == TicketPriority.Urgent ? 3 : t.Priority == TicketPriority.High ? 2 : t.Priority == TicketPriority.Normal ? 1 : 0)
+                .ThenBy(t => t.CreatedAt).ThenBy(t => t.Id)
+                .Select(t => new AgentTicketSummary(t.Id, t.Subject, t.Status, t.Customer.DisplayName, t.Assignee == null ? null : t.Assignee.DisplayName, t.CreatedAt, TriageOf(t)))
                 .ToListAsync();
             return Results.Ok(queue);
         }).Produces<List<AgentTicketSummary>>().ProducesValidationProblem();
@@ -131,6 +149,9 @@ public static class AgentEndpoints
         }).Produces<AgentTicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
     }
 
+    private static TriageInfo TriageOf(Ticket t) => new(
+        t.Category, t.Priority, t.Sentiment, t.CategorySource, t.PrioritySource, t.SentimentSource, t.TriageRationale);
+
     private static Task<AgentTicketDetail?> LoadDetail(AppDbContext db, int id) =>
         db.Tickets
             .Where(t => t.Id == id)
@@ -138,6 +159,7 @@ public static class AgentEndpoints
                 t.Id, t.Subject, t.Status, t.CreatedAt, t.UpdatedAt,
                 new AgentCustomer(t.Customer.DisplayName, t.Customer.Email!),
                 t.Assignee == null ? null : new AgentAssignee(t.Assignee.Id, t.Assignee.DisplayName),
+                TriageOf(t),
                 t.Messages
                     .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
                     .Select(m => new AgentMessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Kind, m.Body, m.CreatedAt))

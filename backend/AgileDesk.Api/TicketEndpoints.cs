@@ -27,7 +27,7 @@ public static class TicketEndpoints
         var tickets = api.MapGroup("/tickets").RequireAuthorization(Policies.Customer);
 
         tickets.MapPost("/", async (
-            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+            CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TriageQueue triage) =>
         {
             var now = DateTimeOffset.UtcNow;
             var customerId = users.GetUserId(principal)!;
@@ -44,7 +44,8 @@ public static class TicketEndpoints
                 ],
             };
             db.Tickets.Add(ticket);
-            await db.SaveChangesAsync(); // #8 enqueues Triage here.
+            await db.SaveChangesAsync();
+            triage.Enqueue(ticket.Id); // Triage runs in the background; the Ticket is already saved.
 
             var detail = await LoadDetail(db, ticket.Id, customerId);
             return Results.Created($"/api/tickets/{ticket.Id}", detail);

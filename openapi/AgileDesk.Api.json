@@ -396,6 +396,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -726,6 +733,7 @@
           "updatedAt",
           "customer",
           "assignee",
+          "triage",
           "messages"
         ],
         "type": "object",
@@ -765,6 +773,9 @@
               }
             ]
           },
+          "triage": {
+            "$ref": "#/components/schemas/TriageInfo"
+          },
           "messages": {
             "type": "array",
             "items": {
@@ -780,7 +791,8 @@
           "status",
           "customerDisplayName",
           "assigneeDisplayName",
-          "createdAt"
+          "createdAt",
+          "triage"
         ],
         "type": "object",
         "properties": {
@@ -810,6 +822,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "triage": {
+            "$ref": "#/components/schemas/TriageInfo"
           }
         }
       },
@@ -1081,6 +1096,16 @@
           }
         }
       },
+      "TicketCategory": {
+        "enum": [
+          "Billing",
+          "Technical",
+          "Account",
+          "FeatureRequest",
+          "Other",
+          null
+        ]
+      },
       "TicketDetail": {
         "required": [
           "id",
@@ -1124,6 +1149,23 @@
           }
         }
       },
+      "TicketPriority": {
+        "enum": [
+          "Low",
+          "Normal",
+          "High",
+          "Urgent",
+          null
+        ]
+      },
+      "TicketSentiment": {
+        "enum": [
+          "Positive",
+          "Neutral",
+          "Negative",
+          null
+        ]
+      },
       "TicketStatus": {
         "enum": [
           "Open",
@@ -1164,6 +1206,93 @@
             "format": "date-time"
           }
         }
+      },
+      "TriageInfo": {
+        "required": [
+          "category",
+          "priority",
+          "sentiment",
+          "categorySource",
+          "prioritySource",
+          "sentimentSource",
+          "rationale"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TicketCategory"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TicketPriority"
+              }
+            ]
+          },
+          "sentiment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TicketSentiment"
+              }
+            ]
+          },
+          "categorySource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TriageSource"
+              }
+            ]
+          },
+          "prioritySource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TriageSource"
+              }
+            ]
+          },
+          "sentimentSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TriageSource"
+              }
+            ]
+          },
+          "rationale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TriageSource": {
+        "enum": [
+          "AI",
+          "Agent",
+          null
+        ]
       }
     }
   },

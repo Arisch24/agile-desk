@@ -19,6 +19,7 @@ Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
 - Prod image: `docker build -t agile-desk .`
 - Migrations: `dotnet ef migrations add <Name> --project backend/AgileDesk.Api` (tool restored by `dotnet tool restore`; run with `ASPNETCORE_ENVIRONMENT=Development`). Applied on startup only when `Database__MigrateOnStartup=true` (set in launchSettings, tests, Render); off by default so `dotnet build` stays DB-free.
 - Admin seed: `Seed__AdminEmail` / `Seed__AdminPassword` (`dotnet user-secrets set "Seed:AdminEmail" ... --project backend/AgileDesk.Api` in dev, Render env in prod); skipped with a warning if unset. Demo account creds (Customer/Agent/Admin) are public in `appsettings.json`.
+- LLM (AI Triage): `dotnet user-secrets set "Llm:ApiKey" <key> --project backend/AgileDesk.Api` (dev), `Llm__ApiKey` in Render env (prod). Endpoint/model in `appsettings.json` (Gemini default); no key = no Triage, Tickets stay Untriaged. Tests use a fake `IChatClient`, no key needed.
 - Deploy: push to `main` -> CI -> Render (`render.yaml`) -> Neon. `ConnectionStrings__Default` is set in the Render dashboard.
 
 Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.

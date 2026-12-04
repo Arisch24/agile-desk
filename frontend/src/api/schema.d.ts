@@ -524,6 +524,7 @@ export interface paths {
         query?: {
           status?: string;
           assignee?: string;
+          category?: string;
         };
         header?: never;
         path?: never;
@@ -808,6 +809,7 @@ export interface components {
       updatedAt: string;
       customer: components["schemas"]["AgentCustomer"];
       assignee: null | components["schemas"]["AgentAssignee"];
+      triage: components["schemas"]["TriageInfo"];
       messages: components["schemas"]["AgentMessageDto"][];
     };
     AgentTicketSummary: {
@@ -819,6 +821,7 @@ export interface components {
       assigneeDisplayName: null | string;
       /** Format: date-time */
       createdAt: string;
+      triage: components["schemas"]["TriageInfo"];
     };
     AssignRequest: {
       agentId: null | string;
@@ -889,6 +892,9 @@ export interface components {
       id: string;
       displayName: string;
     };
+    /** @enum {unknown} */
+    TicketCategory:
+      "Billing" | "Technical" | "Account" | "FeatureRequest" | "Other" | null;
     TicketDetail: {
       /** Format: int32 */
       id: number | string;
@@ -899,6 +905,10 @@ export interface components {
       assigneeDisplayName: null | string;
       messages: components["schemas"]["MessageDto"][];
     };
+    /** @enum {unknown} */
+    TicketPriority: "Low" | "Normal" | "High" | "Urgent" | null;
+    /** @enum {unknown} */
+    TicketSentiment: "Positive" | "Neutral" | "Negative" | null;
     /** @enum {unknown} */
     TicketStatus: "Open" | "Pending" | "Resolved";
     TicketSummary: {
@@ -911,6 +921,17 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    TriageInfo: {
+      category: null | components["schemas"]["TicketCategory"];
+      priority: null | components["schemas"]["TicketPriority"];
+      sentiment: null | components["schemas"]["TicketSentiment"];
+      categorySource: null | components["schemas"]["TriageSource"];
+      prioritySource: null | components["schemas"]["TriageSource"];
+      sentimentSource: null | components["schemas"]["TriageSource"];
+      rationale: null | string;
+    };
+    /** @enum {unknown} */
+    TriageSource: "AI" | "Agent" | null;
   };
   responses: never;
   parameters: never;
