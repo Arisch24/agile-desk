@@ -16,6 +16,9 @@ public record AgentAssignee(string Id, string DisplayName);
 
 public record AssignRequest(string? AgentId);
 
+// Strings, not enums: a JSON enum converter would also accept raw numbers like 99.
+public record TriageOverrideRequest(string? Category = null, string? Priority = null, string? Sentiment = null);
+
 public record AgentCustomer(string DisplayName, string Email);
 
 public record AgentMessageDto(
@@ -134,6 +137,29 @@ public static class AgentEndpoints
                     });
             }
             ticket.AssigneeId = req.AgentId;
+            await db.SaveChangesAsync();
+            return Results.Ok(await LoadDetail(db, id));
+        }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Partial update: only the fields sent change, and each changed field is marked as set by an Agent.
+        tickets.MapPatch("/{id:int}/triage", async (int id, TriageOverrideRequest req, AppDbContext db) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            TicketCategory? category = null; TicketPriority? priority = null; TicketSentiment? sentiment = null;
+            if (req.Category is not null)
+            { if (Triaging.TryName(req.Category, out TicketCategory c)) category = c; else errors["category"] = ["Category must be Billing, Technical, Account, FeatureRequest or Other."]; }
+            if (req.Priority is not null)
+            { if (Triaging.TryName(req.Priority, out TicketPriority p)) priority = p; else errors["priority"] = ["Priority must be Low, Normal, High or Urgent."]; }
+            if (req.Sentiment is not null)
+            { if (Triaging.TryName(req.Sentiment, out TicketSentiment s)) sentiment = s; else errors["sentiment"] = ["Sentiment must be Positive, Neutral or Negative."]; }
+            if (errors.Count == 0 && req.Category is null && req.Priority is null && req.Sentiment is null)
+                errors["triage"] = ["Send at least one of category, priority or sentiment."];
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+            var ticket = await db.Tickets.FindAsync(id);
+            if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+
+            ticket.OverrideTriage(category, priority, sentiment);
             await db.SaveChangesAsync();
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
