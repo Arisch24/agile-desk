@@ -12,10 +12,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
+    public DbSet<KbArticle> KbArticles => Set<KbArticle>();
+    public DbSet<KbChunk> KbChunks => Set<KbChunk>();
+    public DbSet<SuggestionUsage> SuggestionUsages => Set<SuggestionUsage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasPostgresExtension("vector");
         builder.Entity<AppUser>().Property(u => u.DisplayName).HasMaxLength(100);
 
         // Accounts are deactivated, never deleted, so Tickets and Messages never lose their author.
@@ -35,6 +40,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.HasIndex(x => new { x.CustomerId, x.UpdatedAt });
             t.HasIndex(x => new { x.AssigneeId, x.Status }); // Mine filter
             t.HasIndex(x => new { x.Status, x.CreatedAt }); // default Queue query
+        });
+        builder.Entity<LlmUsage>().HasKey(x => x.Day);
+        builder.Entity<SuggestionUsage>().HasKey(x => new { x.UserId, x.Day });
+        builder.Entity<KbArticle>(a =>
+        {
+            a.Property(x => x.Title).HasMaxLength(200);
+            a.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            a.Property(x => x.Error).HasMaxLength(500);
+            a.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            a.HasIndex(x => new { x.CreatedById, x.CreatedAt }); // per-Admin upload cap
+        });
+        builder.Entity<KbChunk>(c =>
+        {
+            c.Property(x => x.Text).HasMaxLength(4000);
+            c.Property(x => x.Embedding).HasColumnType($"vector({Kb.Dimensions})");
+            c.HasOne(x => x.Article).WithMany(x => x.Chunks).HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
+            c.HasIndex(x => x.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
         });
         builder.Entity<Message>(m =>
         {

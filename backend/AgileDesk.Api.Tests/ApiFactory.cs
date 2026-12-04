@@ -19,6 +19,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     // Started synchronously: xunit v2's IAsyncLifetime clashes with WebApplicationFactory's ValueTask DisposeAsync.
     public FakeChatClient Llm { get; } = new();
+    public FakeEmbeddingGenerator Embeddings { get; } = new();
 
     public ApiFactory() => _db.StartAsync().GetAwaiter().GetResult();
 
@@ -30,8 +31,22 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
         builder.UseSetting("Triage:RetryDelayMs", "0");
+        // Out of the way of ordinary tests; the quota tests set small values themselves.
+        builder.UseSetting("RateLimit:TicketsPerMinute", "100000");
+        builder.UseSetting("Limits:TicketsPerDay", "100000");
+        builder.UseSetting("Limits:DemoTicketsPerDay", "100000");
+        builder.UseSetting("Llm:DailyCallCap", "100000");
         builder.UseSetting("Auth:RevalidationMinutes", "0"); // an open session ends on the next request
-        builder.ConfigureServices(services => services.AddSingleton<IChatClient>(Llm));
+        builder.UseSetting("Limits:KbUploadsPerDay", "100000");
+        builder.UseSetting("RateLimit:SuggestionsPerMinute", "100000");
+        builder.UseSetting("Limits:SuggestionsPerDay", "100000");
+        builder.UseSetting("Limits:DemoSuggestionsPerDay", "100000");
+        builder.UseSetting("Kb:RetryDelayMs", "0");
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IChatClient>(Llm);
+            services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(Embeddings);
+        });
     }
 
     protected override void Dispose(bool disposing)

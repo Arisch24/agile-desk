@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api } from "@/api/client";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
@@ -14,6 +15,10 @@ export function AgentComposer({ ticketId }: { ticketId: number }) {
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [sources, setSources] = useState<
+    { id: number; title: string }[] | null
+  >(null);
   const path = { id: ticketId };
 
   async function run(
@@ -27,6 +32,24 @@ export function AgentComposer({ ticketId }: { ticketId: number }) {
     if (!response.ok) return setErrors(errorMessages(error));
     if (clear) setBody("");
     await queryClient.invalidateQueries({ queryKey: ["queue"] });
+  }
+
+  // Fills the box with an AI draft. Never sends: the Agent reviews, edits and presses Send.
+  async function suggest() {
+    setSuggesting(true);
+    setErrors([]);
+    const { data, error, response } = await api.POST(
+      "/api/agent/tickets/{id}/suggest-reply",
+      { params: { path } }
+    );
+    setSuggesting(false);
+    if (!response.ok || !data) return setErrors(errorMessages(error));
+    setSources(
+      data.sources.map((s) => ({ id: Number(s.articleId), title: s.title }))
+    );
+    if (!data.draft) return;
+    if (body.trim() && !window.confirm("Replace your draft?")) return;
+    setBody(data.draft);
   }
 
   const send = (resolve: boolean) =>
@@ -73,6 +96,41 @@ export function AgentComposer({ ticketId }: { ticketId: number }) {
         required
         className={note ? "bg-amber-50 dark:bg-amber-950/30" : ""}
       />
+      {!note && (
+        <div className="flex flex-col gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={suggesting || pending}
+            onClick={suggest}
+          >
+            {suggesting ? "Drafting…" : "Suggest reply"}
+          </Button>
+          {sources &&
+            (sources.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Based on:{" "}
+                {sources.map((a, i) => (
+                  <span key={a.id}>
+                    {i > 0 && ", "}
+                    <Link
+                      to={`/kb/${a.id}`}
+                      className="text-foreground underline underline-offset-4"
+                    >
+                      {a.title}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No matching Articles found.
+              </p>
+            ))}
+        </div>
+      )}
       <FormErrors errors={errors} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>

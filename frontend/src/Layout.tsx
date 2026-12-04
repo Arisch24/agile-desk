@@ -76,9 +76,14 @@ export default function Layout() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 {me.data.role === "Admin" && (
-                  <DropdownMenuItem render={<Link to="/staff" />}>
-                    Staff
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem render={<Link to="/staff" />}>
+                      Staff
+                    </DropdownMenuItem>
+                    <DropdownMenuItem render={<Link to="/kb" />}>
+                      Knowledge base
+                    </DropdownMenuItem>
+                  </>
                 )}
                 <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>
               </DropdownMenuContent>

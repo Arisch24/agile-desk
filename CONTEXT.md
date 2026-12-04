@@ -77,3 +77,17 @@ A one-line explanation, written by the AI, of why it chose a Ticket's Category, 
 **Untriaged**:
 A Ticket whose Triage fields are not yet set, because AI Triage is still running or has given up. Any Agent may triage it by hand.
 _Avoid_: Unclassified, pending triage
+
+### Knowledge Base
+
+**Article**:
+A Knowledge Base entry (title and body) written by an Admin, or seeded by the app for the demo. Seen by staff only, never by Customers.
+_Avoid_: Doc, page, FAQ
+
+**Knowledge Base**:
+All Articles. One shared set for the single organization.
+_Avoid_: Wiki, docs
+
+**Suggested Reply**:
+An AI draft of a Reply, written from the most relevant Articles, that an Agent must review and send. Never stored, never sent by itself.
+_Avoid_: Auto-reply, bot answer

@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Keep startup free of side effects (DB, network): build-time OpenAPI generation runs this file.
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
+    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default"), o => o.UseVector()));
 builder.Services.AddHostedService<MigrationService>();
 builder.Services.AddValidation();
 builder.Services.AddSignalR();
@@ -27,7 +27,17 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
         return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
             .GetChatClient(cfg["Llm:Model"]!).AsIChatClient();
     });
+    builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+    {
+        var cfg = sp.GetRequiredService<IConfiguration>();
+        var options = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(cfg["Llm:Endpoint"]!) };
+        return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
+            .GetEmbeddingClient(cfg["Llm:EmbeddingModel"] ?? "gemini-embedding-001").AsIEmbeddingGenerator();
+    });
 }
+builder.Services.AddSingleton<LlmBudget>();
+builder.Services.AddSingleton<KbQueue>();
+builder.Services.AddHostedService<KbWorker>();
 builder.Services.AddSingleton<TriageQueue>();
 builder.Services.AddHostedService<TriageWorker>();
 
@@ -71,6 +81,22 @@ builder.Services.AddRateLimiter(o =>
     o.OnRejected = (ctx, _) => new ValueTask(Results.Problem(
         detail: "Too many attempts. Wait a minute and try again.",
         statusCode: StatusCodes.Status429TooManyRequests).ExecuteAsync(ctx.HttpContext));
+    // Raising a Ticket costs an LLM call: slow bursts per visitor IP.
+    o.AddPolicy("tickets", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimit:TicketsPerMinute", 5),
+            Window = TimeSpan.FromMinutes(1),
+        }));
+    // A suggestion costs two LLM calls: limit per signed-in user (the limiter runs after authentication).
+    o.AddPolicy("suggest", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RateLimit:SuggestionsPerMinute", 5),
+            Window = TimeSpan.FromMinutes(1),
+        }));
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -91,15 +117,16 @@ if (app.Environment.IsDevelopment())
 // Production serves the built SPA from wwwroot, same-origin with the API.
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
 api.MapAuth();
 api.MapTickets();
 api.MapAgent();
 api.MapAdmin();
+api.MapKb();
 app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {
