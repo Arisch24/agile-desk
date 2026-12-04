@@ -1481,7 +1481,11 @@
         }
       },
       "KbStatus": {
-        "type": "integer"
+        "enum": [
+          "Pending",
+          "Ready",
+          "Failed"
+        ]
       },
       "LoginRequest": {
         "required": [

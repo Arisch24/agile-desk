@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
 using Pgvector;
 
 namespace AgileDesk.Api;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum KbStatus { Pending, Ready, Failed }
 
 // A Knowledge Base entry written by an Admin (or seeded by the app: CreatedById null).
