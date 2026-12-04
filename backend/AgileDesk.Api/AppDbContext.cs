@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -36,6 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.HasIndex(x => new { x.AssigneeId, x.Status }); // Mine filter
             t.HasIndex(x => new { x.Status, x.CreatedAt }); // default Queue query
         });
+        builder.Entity<LlmUsage>().HasKey(x => x.Day);
         builder.Entity<Message>(m =>
         {
             m.Property(x => x.Body).HasMaxLength(5000);
