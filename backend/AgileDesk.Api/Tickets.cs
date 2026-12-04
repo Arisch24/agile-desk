@@ -19,6 +19,24 @@ public class Ticket
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public List<Message> Messages { get; set; } = [];
+
+    // The only place Status changes after creation, so the rules in CONTEXT.md live here.
+    public void Post(Message message, bool resolve = false)
+    {
+        Messages.Add(message);
+        UpdatedAt = message.CreatedAt;
+        if (message.Kind == MessageKind.InternalNote) return;
+        Status = message.AuthorId == CustomerId ? TicketStatus.Open
+            : resolve ? TicketStatus.Resolved
+            : TicketStatus.Pending;
+    }
+
+    public void Resolve(DateTimeOffset now)
+    {
+        if (Status == TicketStatus.Resolved) return;
+        Status = TicketStatus.Resolved;
+        UpdatedAt = now;
+    }
 }
 
 // Immutable: there is no update or delete path for Messages.

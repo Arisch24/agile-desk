@@ -1,9 +1,86 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "@/api/client";
+import { errorMessages } from "@/auth";
+import { FormErrors } from "@/components/AuthCard";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { timeAgo } from "@/time";
+
+function CustomerComposer({
+  ticketId,
+  resolved,
+}: {
+  ticketId: number;
+  resolved: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
+  const path = { id: ticketId };
+
+  async function run(
+    action: () => Promise<{ error?: unknown; response: Response }>
+  ) {
+    setPending(true);
+    setErrors([]);
+    const { error, response } = await action();
+    setPending(false);
+    if (!response.ok) return setErrors(errorMessages(error));
+    setBody("");
+    await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    return run(() =>
+      api.POST("/api/tickets/{id}/messages", {
+        params: { path },
+        body: { body },
+      })
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <Textarea
+        aria-label="Reply"
+        placeholder={
+          resolved ? "Replying reopens this Ticket." : "Write a reply…"
+        }
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        maxLength={5000}
+        rows={4}
+        required
+      />
+      <FormErrors errors={errors} />
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending}>
+          Reply
+        </Button>
+        {!resolved && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() =>
+              run(() =>
+                api.POST("/api/tickets/{id}/resolve", { params: { path } })
+              )
+            }
+          >
+            Mark resolved
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
 
 export default function TicketPage() {
   const { id } = useParams();
@@ -52,6 +129,10 @@ export default function TicketPage() {
           </CardContent>
         </Card>
       ))}
+      <CustomerComposer
+        ticketId={Number(ticket.data.id)}
+        resolved={ticket.data.status === "Resolved"}
+      />
     </div>
   );
 }

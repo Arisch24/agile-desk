@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import { AgentComposer } from "@/components/AgentComposer";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Card, CardContent } from "@/components/ui/card";
 import { timeAgo } from "@/time";
@@ -56,20 +57,28 @@ export default function AgentTicketPage() {
         <Card
           key={m.id}
           className={
-            m.authorIsCustomer ? "" : "bg-neutral-100 dark:bg-neutral-800"
+            m.kind === "InternalNote"
+              ? "bg-amber-50 dark:bg-amber-950/30"
+              : m.authorIsCustomer
+                ? ""
+                : "bg-neutral-100 dark:bg-neutral-800"
           }
         >
           <CardContent>
             <p className="text-sm text-neutral-500">
               {m.authorDisplayName}
-              {m.authorIsCustomer ? " (Customer)" : " (Agent)"} ·{" "}
-              {timeAgo(m.createdAt)}
+              {m.authorIsCustomer ? " (Customer)" : " (Agent)"}
+              {m.kind === "InternalNote" && (
+                <strong className="ml-2 font-medium">Internal</strong>
+              )}{" "}
+              · {timeAgo(m.createdAt)}
             </p>
             {/* Plain text only, never HTML. */}
             <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
           </CardContent>
         </Card>
       ))}
+      <AgentComposer ticketId={Number(t.id)} />
     </div>
   );
 }
