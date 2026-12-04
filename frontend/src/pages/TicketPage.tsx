@@ -117,6 +117,11 @@ export default function TicketPage() {
         </h1>
         <StatusBadge status={ticket.data.status} />
       </div>
+      {ticket.data.assigneeDisplayName && (
+        <p className="text-sm text-neutral-500">
+          {ticket.data.assigneeDisplayName} is handling this.
+        </p>
+      )}
       {ticket.data.messages.map((m) => (
         <Card key={m.id}>
           <CardContent>

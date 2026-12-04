@@ -15,8 +15,9 @@ public record TicketSummary(int Id, string Subject, TicketStatus Status, DateTim
 
 public record MessageDto(int Id, string AuthorDisplayName, bool AuthorIsCustomer, string Body, DateTimeOffset CreatedAt);
 
+// Customers see only the Assignee's display name, nothing else about them.
 public record TicketDetail(
-    int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, List<MessageDto> Messages);
+    int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, string? AssigneeDisplayName, List<MessageDto> Messages);
 
 public static class TicketEndpoints
 {
@@ -101,7 +102,7 @@ public static class TicketEndpoints
         db.Tickets
             .Where(t => t.Id == id && t.CustomerId == customerId)
             .Select(t => new TicketDetail(
-                t.Id, t.Subject, t.Status, t.CreatedAt,
+                t.Id, t.Subject, t.Status, t.CreatedAt, t.Assignee == null ? null : t.Assignee.DisplayName,
                 t.Messages
                     .Where(m => m.Kind == MessageKind.Reply)
                     .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
