@@ -48,8 +48,8 @@ public static class Triaging
 
     public static List<ChatMessage> Prompt(string subject, string message)
     {
-        // The customer can't close the delimiter early and escape into the instructions.
-        static string Clean(string s) => s.Replace("<ticket>", "").Replace("</ticket>", "");
+        // Escaping every "<" means no tag can be built, so the customer can't close the delimiter early.
+        static string Clean(string s) => s.Replace("<", "&lt;");
         return
         [
             new(ChatRole.System, System),
