@@ -79,7 +79,7 @@ public class SuggestReplyTests(ApiFactory factory)
         Assert.Contains(body.Sources, s => s.ArticleId == articleId);
         var prompt = PromptFor(subject);
         var user = prompt.Last().Text;
-        Assert.Contains($"<article n=\"1\" title=\"Refund policy {token}\">", user);
+        Assert.Matches($"<article n=\"\\d\" title=\"Refund policy {token}\">", user); // rank depends on other tests' Articles
         Assert.Contains($"Refunds take five days. {token}", user);
         Assert.Contains("<ticket>\nSubject: " + subject, user);
         Assert.Single(user.Split("</ticket>")[..^1]); // the Customer's own </ticket> arrived escaped
