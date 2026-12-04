@@ -14,6 +14,8 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
 builder.Services.AddHostedService<MigrationService>();
 builder.Services.AddValidation();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<TicketNotifier>();
 
 // LLM provider = config (OpenAI-compatible endpoint). No key, no client: Tickets just stay Untriaged.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
@@ -93,6 +95,7 @@ var api = app.MapGroup("/api");
 api.MapAuth();
 api.MapTickets();
 api.MapAgent();
+app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {
     var report = await health.CheckHealthAsync(ct);

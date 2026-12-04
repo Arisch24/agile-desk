@@ -16,5 +16,5 @@ export default defineConfig({
   },
   // The .NET app serves the built SPA from its wwwroot (same-origin, no CORS).
   build: { outDir: "../backend/AgileDesk.Api/wwwroot", emptyOutDir: true },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", setupFiles: ["./src/setup-tests.ts"] },
 });

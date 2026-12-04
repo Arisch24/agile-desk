@@ -101,7 +101,7 @@ public class TriageQueue
 
 // One Ticket at a time keeps bursts inside the free tier's per-minute limit.
 public class TriageWorker(
-    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, ILogger<TriageWorker> log) : BackgroundService
+    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, TicketNotifier live, ILogger<TriageWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -170,6 +170,7 @@ public class TriageWorker(
                 var ticket = await db.Tickets.FirstAsync(x => x.Id == id, ct);
                 ticket.ApplyAi(result);
                 await db.SaveChangesAsync(ct);
+                await live.Changed(id, ticket.CustomerId, customerSees: false);
                 return;
             }
             if (t.TriageAttempts + 1 >= Triaging.MaxAttempts) return;
