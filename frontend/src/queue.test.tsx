@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { useLocation } from "react-router";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
+import AgentTicketPage from "./pages/AgentTicketPage";
 import Queue from "./pages/Queue";
 import { renderAt, stubApi } from "./test-utils";
 
@@ -33,4 +34,49 @@ test("clicking a Status filter updates ?status= and requests that Status", async
   expect(
     urls.some((u) => u.includes("/api/agent/tickets?status=Pending"))
   ).toBe(true);
+});
+
+test("Internal Note mode posts kind InternalNote and disables Send & resolve", async () => {
+  let posted: unknown;
+  stubApi({
+    "GET /api/agent/tickets/7": () =>
+      Response.json({
+        id: 7,
+        subject: "Hi",
+        status: "Open",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        customer: { displayName: "Pat", email: "p@x.example" },
+        messages: [],
+      }),
+    "POST /api/agent/tickets/7/messages": () => {
+      posted = true;
+      return Response.json({});
+    },
+  });
+  const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+  renderAt(
+    <Routes>
+      <Route path="/queue/:id" element={<AgentTicketPage />} />
+    </Routes>,
+    "/queue/7"
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Internal Note" }));
+  fireEvent.change(screen.getByLabelText("Internal Note"), {
+    target: { value: "careful" },
+  });
+  const resolve = screen.getByRole("button", { name: "Send & resolve" });
+  expect((resolve as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+  await waitFor(() => expect(posted).toBe(true));
+  const req = fetchMock.mock.calls
+    .map((c) => c[0] as Request)
+    .find((r) => r.method === "POST")!;
+  expect(await req.clone().json()).toMatchObject({
+    body: "careful",
+    kind: "InternalNote",
+    resolve: false,
+  });
 });

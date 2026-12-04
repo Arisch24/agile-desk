@@ -9,6 +9,8 @@ public record CreateTicketRequest(
     [Required, StringLength(200)] string Subject,
     [Required, StringLength(5000)] string Message);
 
+public record PostMessageRequest([Required, StringLength(5000)] string Body);
+
 public record TicketSummary(int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 public record MessageDto(int Id, string AuthorDisplayName, bool AuthorIsCustomer, string Body, DateTimeOffset CreatedAt);
@@ -63,6 +65,34 @@ public static class TicketEndpoints
         {
             var detail = await LoadDetail(db, id, users.GetUserId(principal)!);
             return detail is null ? Results.Problem(statusCode: StatusCodes.Status404NotFound) : Results.Ok(detail);
+        }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        tickets.MapPost("/{id:int}/messages", async (
+            int id, PostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var customerId = users.GetUserId(principal)!;
+            var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
+            if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+
+            // Always a Reply: Customers can't write Internal Notes.
+            ticket.Post(new Message
+            {
+                AuthorId = customerId, Body = req.Body.Trim(), Kind = MessageKind.Reply, CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+            return Results.Ok(await LoadDetail(db, id, customerId));
+        }).Produces<TicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
+
+        tickets.MapPost("/{id:int}/resolve", async (
+            int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var customerId = users.GetUserId(principal)!;
+            var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
+            if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+
+            ticket.Resolve(DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+            return Results.Ok(await LoadDetail(db, id, customerId));
         }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
     }
 

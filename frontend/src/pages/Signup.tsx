@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { AuthCard, Field, FormErrors } from "@/components/AuthCard";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { errorMessages, homeFor, useMe } from "@/auth";
 
@@ -36,6 +37,12 @@ export default function Signup() {
 
   return (
     <AuthCard title="Create a Customer account">
+      <Alert>
+        <AlertDescription>
+          This is a public demo. Staff, including the shared demo logins, can
+          read your Tickets. Don't enter personal information.
+        </AlertDescription>
+      </Alert>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field
           id="name"
