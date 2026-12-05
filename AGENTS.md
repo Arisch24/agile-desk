@@ -22,13 +22,16 @@ Needs .NET 10 SDK, Node 22, pnpm, Docker (backend tests use Testcontainers).
 - LLM (AI Triage): `dotnet user-secrets set "Llm:ApiKey" <key> --project backend/AgileDesk.Api` (dev), `Llm__ApiKey` in Render env (prod). Endpoint/model in `appsettings.json` (Gemini default); no key = no Triage, Tickets stay Untriaged. Tests use a fake `IChatClient`, no key needed.
 - Quotas (all in config, defaults in code): `RateLimit:TicketsPerMinute` (5, per IP, raise-Ticket only), `Limits:TicketsPerDay` (10) and `Limits:DemoTicketsPerDay` (50) per Customer, `Llm:DailyCallCap` (200 LLM calls per UTC day, persisted in `LlmUsages`; set below the provider's free limit). Over the global cap Tickets are saved and stay Untriaged.
 - Knowledge Base (embeddings, pgvector `vector(768)`, fixed in code as `Kb.Dimensions`): `Llm:EmbeddingModel` (`gemini-embedding-001`, set in `appsettings.json`), `Kb:ChunkChars`/`Kb:ChunkOverlap` (1200/200), `Kb:EmbedBatchSize` (32), `Kb:MaxArticleChars` (100000), `Limits:KbUploadsPerDay` (20 per Admin). Embedding calls take from the same `Llm:DailyCallCap` via `LlmBudget`. Suggested Replies: `RateLimit:SuggestionsPerMinute` (5, per user), `Limits:SuggestionsPerDay` (20) / `Limits:DemoSuggestionsPerDay` (100) per user, `Kb:TopK` (4), `Kb:MaxDistance` (unset), `Suggest:TimeoutSeconds` (30); each suggestion costs two shared LLM calls (embed query + chat). Seeded demo Articles live in `backend/AgileDesk.Api/KbSeed/*.md`. Needs the `pgvector/pgvector` image locally (compose) and Neon (extension is created by the migration).
-- Deploy: push to `main` -> CI -> Render (`render.yaml`) -> Neon. `ConnectionStrings__Default` is set in the Render dashboard.
+- Deploy: release PR `staging` -> `main` -> CI -> Render (`render.yaml`, service `agile-desk-oregon`, region Oregon because Gemini rejects Singapore) -> Neon (Singapore). `ConnectionStrings__Default` is set in the Render dashboard.
 
 Frontend is pinned to TypeScript 5.9: `openapi-typescript` needs the JS compiler API, which TS 7 lacks.
 
 ## Conventions
 
 - Conventional Commits for commit messages and PR titles: `type(scope): description` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`), lowercase, imperative, no trailing period. Use `!` or a `BREAKING CHANGE:` footer for breaking changes. Enforced by commitlint: a `commit-msg` hook locally, and the `commits` CI job (PR title + every commit).
+- Branches: never commit or push to `main`, and never open a PR into it except the release PR. Every change goes on a branch cut from `staging` with a PR into `staging` (merge commits, don't delete branches). Deploy by opening one release PR `staging` -> `main`; Render redeploys on merge. If `staging` is missing on the remote, recreate it from `main` before opening PRs, so nothing gets retargeted to `main`. Check `git branch --show-current` before committing.
+- Commit message bodies: every line max 100 characters (commitlint `body-max-line-length`). End commits and PR bodies with the attribution lines from the session reminder.
+- Never put the public demo URL in the repo, README, PRs or docs (abuse of the free LLM quota). The site sends `noindex`.
 - Link issues with closing keywords (`Closes #N`) in the PR body, only when merging really finishes the issue.
 
 ## Architecture
