@@ -24,7 +24,7 @@ The owner is positioned for full-stack .NET + TypeScript roles with applied-AI d
 
 ## Operating Context
 
-- Live at https://agile-desk-oregon.onrender.com (Render free tier: cold starts after idle; Neon Postgres).
+- Live at deployed on Render (URL not published on purpose, to avoid abuse of the demo) (Render free tier: cold starts after idle; Neon Postgres).
 - Public demo accounts, one per Role (Customer, Agent, Admin), are listed by `GET /api/auth/demo-accounts` for one-click login. Visitors can also self-sign-up as Customers. All staff, demo included, see every Ticket, so visitors must be warned not to enter personal info.
 - One Docker image: the .NET app serves the built SPA same-origin. Vite + React 19 + TS 5.9, Tailwind, shadcn/ui, TanStack Query, React Router, SignalR.
 
