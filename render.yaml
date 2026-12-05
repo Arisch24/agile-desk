@@ -1,10 +1,11 @@
 services:
   - type: web
-    name: agile-desk
+    name: agile-desk-oregon
     runtime: docker
     plan: free
-    # Keep in the same region as the Neon project (every query crosses this hop).
-    region: singapore
+    # Oregon, not Singapore: Gemini rejects Singapore ("User location is not supported").
+    # Neon stays in Singapore, so each query crosses regions (slower, but it works).
+    region: oregon
     branch: main
     dockerfilePath: ./Dockerfile
     # Deploy only after the GitHub CI checks pass, so a red main never ships.
