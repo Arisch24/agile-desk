@@ -114,6 +114,13 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// Public demo: keep it out of search results (a header, so it also covers the API and static files).
+app.Use((ctx, next) =>
+{
+    ctx.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    return next();
+});
+
 // Production serves the built SPA from wwwroot, same-origin with the API.
 app.UseDefaultFiles();
 app.UseStaticFiles();

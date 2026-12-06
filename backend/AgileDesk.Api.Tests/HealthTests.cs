@@ -19,6 +19,14 @@ public class HealthTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Responses_ask_search_engines_not_to_index()
+    {
+        var response = await factory.CreateClient().GetAsync("/api/health");
+
+        Assert.Equal("noindex, nofollow", response.Headers.GetValues("X-Robots-Tag").Single());
+    }
+
+    [Fact]
     public async Task Unknown_api_route_is_404_not_the_spa()
     {
         var response = await factory.CreateClient().GetAsync("/api/does-not-exist");
