@@ -11,7 +11,7 @@ public record RegisterRequest(
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 
-public record MeResponse(string Id, string Email, string DisplayName, string Role);
+public record MeResponse(string Id, string Email, string DisplayName, string Role, bool IsDemo = false);
 
 public static class AuthEndpoints
 {
@@ -63,7 +63,7 @@ public static class AuthEndpoints
             var user = await users.GetUserAsync(principal);
             if (user is null) return Results.Unauthorized();
             var role = (await users.GetRolesAsync(user)).FirstOrDefault() ?? Roles.Customer;
-            return Results.Ok(new MeResponse(user.Id, user.Email!, user.DisplayName, role));
+            return Results.Ok(new MeResponse(user.Id, user.Email!, user.DisplayName, role, user.IsDemo));
         }).RequireAuthorization().Produces<MeResponse>().Produces(StatusCodes.Status401Unauthorized);
 
         // Public by design: the login page lists the demo accounts (one per Role) with their passwords.

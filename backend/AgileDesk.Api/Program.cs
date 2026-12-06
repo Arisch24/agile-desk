@@ -119,6 +119,7 @@ api.MapTickets();
 api.MapAgent();
 api.MapAdmin();
 api.MapKb();
+api.MapSettings();
 app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {

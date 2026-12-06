@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<KbArticle> KbArticles => Set<KbArticle>();
     public DbSet<KbChunk> KbChunks => Set<KbChunk>();
     public DbSet<SuggestionUsage> SuggestionUsages => Set<SuggestionUsage>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -42,6 +43,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.HasIndex(x => new { x.Status, x.CreatedAt }); // default Queue query
         });
         builder.Entity<LlmUsage>().HasKey(x => x.Day);
+        builder.Entity<AppSetting>(a =>
+        {
+            a.HasKey(x => x.Key);
+            a.Property(x => x.Key).HasMaxLength(100);
+            a.Property(x => x.Value).HasMaxLength(2000);
+        });
         builder.Entity<SuggestionUsage>().HasKey(x => new { x.UserId, x.Day });
         builder.Entity<KbArticle>(a =>
         {
