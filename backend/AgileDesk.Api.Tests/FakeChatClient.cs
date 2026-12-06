@@ -10,6 +10,8 @@ public class FakeChatClient : IChatClient
     private readonly Dictionary<string, int> _calls = new();
     private readonly Dictionary<string, Func<int, string>> _suggestScripts = new();
     private readonly Dictionary<string, int> _suggestCalls = new();
+    // A client built for a rejected key: every call fails like a provider 400.
+    public bool Rejecting { get; init; }
     public List<IList<ChatMessage>> Prompts { get; } = [];
 
     // Same idea for Suggested Replies, kept apart so a Ticket's Triage call never uses up a suggestion script.
@@ -39,6 +41,8 @@ public class FakeChatClient : IChatClient
     {
         var list = messages.ToList();
         var user = list.Last().Text;
+        if (Rejecting) throw new HttpRequestException("API key not valid");
+        if (user == SettingsEndpoints.Probe) return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok")));
         if (list[0].Text.Contains(Suggesting.SystemMarker))
         {
             Func<int, string>? suggest;

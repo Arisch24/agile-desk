@@ -50,7 +50,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<LlmClientBuilder>((key, _) =>
             {
                 BuiltWithKeys.Add(key);
-                return (Llm, Embeddings);
+                return (key.StartsWith("bad") ? new FakeChatClient { Rejecting = true } : Llm, Embeddings);
             });
         });
     }

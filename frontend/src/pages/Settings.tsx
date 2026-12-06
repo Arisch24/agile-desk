@@ -1,0 +1,165 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { api } from "@/api/client";
+import { errorMessages } from "@/auth";
+import { Field, FormErrors } from "@/components/AuthCard";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+const KEY = ["llm-settings"];
+
+export default function Settings() {
+  const queryClient = useQueryClient();
+  const [apiKey, setApiKey] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState("");
+
+  const settings = useQuery({
+    queryKey: KEY,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/admin/settings/llm");
+      if (!data) throw new Error("Could not load settings");
+      return data;
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.PUT(
+        "/api/admin/settings/llm",
+        { body: { apiKey } }
+      );
+      if (!response.ok) throw new Error(errorMessages(error).join(" "));
+      return data!;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(KEY, data);
+      setApiKey("");
+      setNotice("Key tested and saved.");
+    },
+    onError: (e) => setErrors([e.message]),
+  });
+
+  const test = useMutation({
+    mutationFn: async () => {
+      const { data } = await api.POST("/api/admin/settings/llm/test");
+      if (!data) throw new Error("Could not run the test");
+      return data;
+    },
+    onSuccess: (r) =>
+      r.ok
+        ? setNotice("The key works.")
+        : setErrors([r.error ?? "The key failed."]),
+    onError: (e) => setErrors([e.message]),
+  });
+
+  const useEnv = useMutation({
+    mutationFn: async () => {
+      const { data, response } = await api.DELETE("/api/admin/settings/llm");
+      if (!response.ok || !data)
+        throw new Error("Could not remove the saved key.");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(KEY, data);
+      setNotice("Using the environment key.");
+    },
+    onError: (e) => setErrors([e.message]),
+  });
+
+  const reset = () => {
+    setErrors([]);
+    setNotice("");
+  };
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    reset();
+    save.mutate();
+  }
+
+  const s = settings.data;
+  const sourceText =
+    s?.source === "Database"
+      ? "Saved in Settings"
+      : s?.source === "Environment"
+        ? "From the server environment"
+        : "Not set";
+  const busy = save.isPending || test.isPending || useEnv.isPending;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-xl font-semibold">Settings</h1>
+      {settings.isPending && <p>Loading…</p>}
+      {settings.isError && <p role="alert">Could not load settings.</p>}
+      {s && (
+        <section className="flex flex-col gap-3" aria-label="Gemini API key">
+          <h2 className="font-medium">Gemini API key</h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge variant={s.source === "None" ? "outline" : "secondary"}>
+              {sourceText}
+            </Badge>
+            {s.last4 && <span>Ends in …{s.last4}</span>}
+            <span className="text-muted-foreground">Model {s.model}</span>
+          </div>
+          {s.updatedBy && (
+            <p className="text-sm text-muted-foreground">
+              Last changed by {s.updatedBy}.
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            The key is checked with one test call before it is saved, and is
+            never shown again.
+          </p>
+        </section>
+      )}
+      <FormErrors errors={errors} />
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field
+          id="apiKey"
+          label="New API key"
+          type="password"
+          autoComplete="off"
+          maxLength={200}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          required
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy || !apiKey.trim()}>
+            {save.isPending ? "Testing…" : "Test and save"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || s?.source === "None"}
+            onClick={() => {
+              reset();
+              test.mutate();
+            }}
+          >
+            Test current key
+          </Button>
+          {s?.source === "Database" && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                reset();
+                useEnv.mutate();
+              }}
+            >
+              Use environment key
+            </Button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
