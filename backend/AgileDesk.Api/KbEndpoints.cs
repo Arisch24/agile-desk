@@ -173,12 +173,12 @@ public static class KbEndpoints
                 cts.CancelAfter(timeout);
                 var response = await chat.GetResponseAsync(
                     Suggesting.Prompt(t.Subject, t.Thread.Select(m => (m.FromCustomer, m.Body)), hits.Select(h => (h.Title, h.Text))),
-                    new ChatOptions(), cts.Token);
-                var draft = response.Text?.Trim();
-                if (string.IsNullOrEmpty(draft)) throw new InvalidOperationException("Empty draft.");
-                if (draft.Length > Suggesting.MaxDraft) draft = draft[..Suggesting.MaxDraft];
-                var sources = hits.DistinctBy(h => h.ArticleId).Select(h => new KbSource(h.ArticleId, h.Title)).ToList();
-                return Results.Ok(new SuggestReplyResponse(draft, sources));
+                    new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, cts.Token);
+                var parsed = Suggesting.Parse(response.Text, hits.Count) ?? throw new InvalidOperationException("Unusable draft.");
+                // Sources are only the Articles the draft says it used, not everything that was retrieved.
+                var sources = parsed.Cited.Select(n => hits[n - 1]).DistinctBy(h => h.ArticleId)
+                    .Select(h => new KbSource(h.ArticleId, h.Title)).ToList();
+                return Results.Ok(new SuggestReplyResponse(parsed.Draft, sources));
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
