@@ -100,7 +100,7 @@ public class TriageQueue
 
 // One Ticket at a time keeps bursts inside the free tier's per-minute limit.
 public class TriageWorker(
-    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, TicketNotifier live, LlmBudget budget, ILogger<TriageWorker> log) : BackgroundService
+    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, TicketNotifier live, LlmBudget budget, LlmClients llm, ILogger<TriageWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -134,7 +134,7 @@ public class TriageWorker(
     private async Task Triage(int id, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
-        var chat = scope.ServiceProvider.GetService<IChatClient>();
+        var chat = llm.Chat();
         if (chat is null) return; // No LLM configured: Tickets just stay Untriaged.
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var delay = TimeSpan.FromMilliseconds(config.GetValue("Triage:RetryDelayMs", 2000));

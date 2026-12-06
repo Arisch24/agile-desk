@@ -242,11 +242,7 @@ public class SuggestReplyTests(ApiFactory factory)
     [Fact]
     public async Task Without_AI_configured_a_suggestion_is_a_503()
     {
-        var host = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-        {
-            s.RemoveAll<IChatClient>();
-            s.RemoveAll<IEmbeddingGenerator<string, Embedding<float>>>();
-        }));
+        var host = factory.WithWebHostBuilder(b => b.UseSetting("Llm:ApiKey", ""));
         var (_, ticketId, _, _) = await RaiseTicket(host: host);
         var agent = host.CreateClient();
         (await agent.PostAsJsonAsync("/api/auth/login", new { email = "demo-agent@agiledesk.example", password = "DemoAgent123" })).EnsureSuccessStatusCode();
