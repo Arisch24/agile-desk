@@ -17,24 +17,9 @@ builder.Services.AddValidation();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<TicketNotifier>();
 
-// LLM provider = config (OpenAI-compatible endpoint). No key, no client: Tickets just stay Untriaged.
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Llm:ApiKey"]))
-{
-    builder.Services.AddSingleton<IChatClient>(sp =>
-    {
-        var cfg = sp.GetRequiredService<IConfiguration>();
-        var options = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(cfg["Llm:Endpoint"]!) };
-        return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
-            .GetChatClient(cfg["Llm:Model"]!).AsIChatClient();
-    });
-    builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
-    {
-        var cfg = sp.GetRequiredService<IConfiguration>();
-        var options = new OpenAI.OpenAIClientOptions { Endpoint = new Uri(cfg["Llm:Endpoint"]!) };
-        return new OpenAI.OpenAIClient(new System.ClientModel.ApiKeyCredential(cfg["Llm:ApiKey"]!), options)
-            .GetEmbeddingClient(cfg["Llm:EmbeddingModel"] ?? "gemini-embedding-001").AsIEmbeddingGenerator();
-    });
-}
+// LLM provider = config (OpenAI-compatible endpoint). No key, no clients: Tickets just stay Untriaged.
+builder.Services.AddSingleton<LlmClientBuilder>(LlmClients.BuildOpenAiCompatible);
+builder.Services.AddSingleton<LlmClients>();
 builder.Services.AddSingleton<LlmBudget>();
 builder.Services.AddSingleton<KbQueue>();
 builder.Services.AddHostedService<KbWorker>();

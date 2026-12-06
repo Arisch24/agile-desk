@@ -93,7 +93,7 @@ public class KbQueue
 }
 
 public class KbWorker(
-    KbQueue queue, IServiceScopeFactory scopes, IConfiguration config, LlmBudget budget, ILogger<KbWorker> log) : BackgroundService
+    KbQueue queue, IServiceScopeFactory scopes, IConfiguration config, LlmBudget budget, LlmClients llm, ILogger<KbWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -126,7 +126,7 @@ public class KbWorker(
     private async Task Embed(int id, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
-        var embedder = scope.ServiceProvider.GetService<IEmbeddingGenerator<string, Embedding<float>>>();
+        var embedder = llm.Embedder();
         if (embedder is null) return; // No AI configured: Articles just stay Pending.
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var delay = TimeSpan.FromMilliseconds(config.GetValue("Kb:RetryDelayMs", 2000));

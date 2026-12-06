@@ -20,6 +20,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     // Started synchronously: xunit v2's IAsyncLifetime clashes with WebApplicationFactory's ValueTask DisposeAsync.
     public FakeChatClient Llm { get; } = new();
     public FakeEmbeddingGenerator Embeddings { get; } = new();
+    public System.Collections.Concurrent.ConcurrentBag<string> BuiltWithKeys { get; } = [];
 
     public ApiFactory() => _db.StartAsync().GetAwaiter().GetResult();
 
@@ -42,10 +43,15 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Limits:SuggestionsPerDay", "100000");
         builder.UseSetting("Limits:DemoSuggestionsPerDay", "100000");
         builder.UseSetting("Kb:RetryDelayMs", "0");
+        builder.UseSetting("Llm:ApiKey", "test-key");
         builder.ConfigureServices(services =>
         {
-            services.AddSingleton<IChatClient>(Llm);
-            services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(Embeddings);
+            // Tests swap the provider for fakes; the builder records the key it was given.
+            services.AddSingleton<LlmClientBuilder>((key, _) =>
+            {
+                BuiltWithKeys.Add(key);
+                return (Llm, Embeddings);
+            });
         });
     }
 

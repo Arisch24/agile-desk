@@ -109,7 +109,7 @@ public static class KbEndpoints
 
         agent.MapPost("/tickets/{id:int}/suggest-reply", async (
             int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, LlmBudget budget,
-            IServiceProvider sp, IConfiguration config, CancellationToken ct) =>
+            IServiceProvider sp, LlmClients llm, IConfiguration config, CancellationToken ct) =>
         {
             var t = await db.Tickets.Where(x => x.Id == id).Select(x => new
             {
@@ -119,8 +119,8 @@ public static class KbEndpoints
             }).FirstOrDefaultAsync(ct);
             if (t is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
 
-            var chat = sp.GetService<IChatClient>();
-            var embedder = sp.GetService<IEmbeddingGenerator<string, Embedding<float>>>();
+            var chat = llm.Chat();
+            var embedder = llm.Embedder();
             if (chat is null || embedder is null)
                 return Results.Problem("AI suggestions aren't configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
@@ -163,13 +163,7 @@ public static class KbEndpoints
                 return Results.Problem(unavailable, statusCode: StatusCodes.Status502BadGateway);
             }
 
-            var chunks = db.KbChunks.Where(c => c.Article.Status == KbStatus.Ready);
-            if (config.GetValue<double?>("Kb:MaxDistance") is { } max)
-                chunks = chunks.Where(c => c.Embedding.CosineDistance(query) <= max);
-            var hits = await chunks.OrderBy(c => c.Embedding.CosineDistance(query))
-                .Take(config.GetValue("Kb:TopK", 4))
-                .Select(c => new { c.ArticleId, c.Article.Title, c.Text })
-                .ToListAsync(ct);
+            var hits = await KbRetrieval.FindAsync(db, query, config, ct);
             if (hits.Count == 0) return Results.Ok(new SuggestReplyResponse(null, []));
 
             try
