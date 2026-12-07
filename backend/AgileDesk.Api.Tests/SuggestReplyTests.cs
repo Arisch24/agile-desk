@@ -287,6 +287,23 @@ public class SuggestReplyTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_matching_Article_keeps_its_other_sections_in_the_prompt()
+    {
+        // TopK is wide open because other tests' Articles share this database.
+        var host = factory.WithWebHostBuilder(b => b.UseSetting("Kb:RelativeMargin", "0").UseSetting("Kb:TopK", "1000"));
+        var (_, ticketId, subject, token) = await RaiseTicket(host: host);
+        await ReadyArticle($"Refund policy {token}",
+            $"## Refunds\n{subject} {token}\n\n## Timing\nBanks need ten working days.");
+        factory.Llm.WhenSuggest(subject, _ => Reply("Draft", 1));
+        var agent = host.CreateClient();
+        (await agent.PostAsJsonAsync("/api/auth/login", new { email = "demo-agent@agiledesk.example", password = "DemoAgent123" })).EnsureSuccessStatusCode();
+
+        (await Suggest(agent, ticketId)).EnsureSuccessStatusCode();
+
+        Assert.Contains("Banks need ten working days.", PromptFor(subject).Last().Text);
+    }
+
+    [Fact]
     public async Task Without_AI_configured_a_suggestion_is_a_503()
     {
         var host = factory.WithWebHostBuilder(b => b.UseSetting("Llm:ApiKey", ""));
