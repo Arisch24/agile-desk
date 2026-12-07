@@ -150,7 +150,8 @@ public static class KbEndpoints
             var thread = await Drafting.Thread(db, id, ct);
             try
             {
-                var result = await Drafting.Run(db, chat, embedder, budget, config, subject, thread, ceiling: null, ct);
+                var result = await Drafting.Run(db, chat, embedder, budget, config, subject, thread, ceiling: null, ct,
+                    log: sp.GetRequiredService<ILogger<LlmBudget>>());
                 if (result.Status == DraftStatus.Skipped)
                     return Results.Problem(result.Reason, statusCode: StatusCodes.Status429TooManyRequests);
                 if (thread.LastOrDefault(m => m.FromCustomer) is { } latest)

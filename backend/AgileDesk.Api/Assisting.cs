@@ -42,7 +42,7 @@ public static class Drafting
     public static async Task<DraftResult> Run(
         AppDbContext db, IChatClient chat, IEmbeddingGenerator<string, Embedding<float>> embedder, LlmBudget budget,
         IConfiguration config, string subject, IReadOnlyList<ThreadMessage> thread, int? ceiling, CancellationToken ct,
-        bool forCustomer = false)
+        bool forCustomer = false, ILogger? log = null)
     {
         var timeout = TimeSpan.FromSeconds(config.GetValue("Suggest:TimeoutSeconds", 30));
         var firstCustomer = thread.FirstOrDefault(m => m.FromCustomer)?.Body ?? "";
@@ -78,6 +78,11 @@ public static class Drafting
             Suggesting.Prompt(subject, thread.Select(m => (m.FromCustomer, m.Body)), hits.Select(h => (h.Title, h.Text)), summarize, forCustomer),
             new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, cts.Token);
         var parsed = Suggesting.Parse(response.Text, hits.Count) ?? throw new InvalidOperationException("Unusable draft.");
+        // What reached the model, for tuning Kb:RelativeMargin and Bot:MaxDistance. No Ticket or Article text.
+        log?.LogInformation("Draft retrieval (article.section=distance): {Hits}; cited {Cited}; answerable {Answerable}",
+            string.Join(", ", hits.Select(h => FormattableString.Invariant($"{h.ArticleId}.{h.Section}={h.Distance:F3}"))),
+            string.Join(", ", parsed.Cited.Select(n => $"{hits[n - 1].ArticleId}.{hits[n - 1].Section}")),
+            forCustomer ? parsed.Answerable : null);
         // Sources are only the Articles the draft says it used, not everything that was retrieved.
         var sources = parsed.Cited.Select(n => hits[n - 1]).DistinctBy(h => h.ArticleId)
             .Select(h => new KbSource(h.ArticleId, h.Title)).ToList();
@@ -210,7 +215,7 @@ public class AssistWorker(
         try
         {
             // Background work stops at the ceiling, leaving the rest of the day's calls for Triage and staff.
-            return await Drafting.Run(db, chat, embedder, budget, config, t.Subject, thread, config.GetValue("Llm:AssistCeiling", 150), ct, forCustomer);
+            return await Drafting.Run(db, chat, embedder, budget, config, t.Subject, thread, config.GetValue("Llm:AssistCeiling", 150), ct, forCustomer, log);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
