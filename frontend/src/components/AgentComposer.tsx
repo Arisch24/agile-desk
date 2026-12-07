@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
+import { Quota } from "@/components/Quota";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -70,6 +71,7 @@ export function AgentComposer({
       { params: { path } }
     );
     setSuggesting(false);
+    void queryClient.invalidateQueries({ queryKey: ["tickets", "quota"] });
     if (!response.ok || !data) return setErrors(errorMessages(error));
     setSources(data.sources);
     await queryClient.invalidateQueries({ queryKey: ["queue"] });
@@ -141,7 +143,9 @@ export function AgentComposer({
                   <h2 className="text-sm font-medium">
                     AI draft{stale && " (for an earlier message)"}
                   </h2>
-                  <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
+                  <p className="text-sm wrap-anywhere whitespace-pre-wrap">
+                    {draft.body}
+                  </p>
                   {draft.sources.length > 0 && (
                     <SourceLinks sources={draft.sources} />
                   )}
@@ -171,6 +175,7 @@ export function AgentComposer({
           >
             {suggesting ? "Drafting…" : draft ? "Regenerate" : "Suggest reply"}
           </Button>
+          <Quota noun="suggestions" />
           {!draft &&
             sources &&
             (sources.length > 0 ? (

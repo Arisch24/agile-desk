@@ -50,6 +50,19 @@ public class QuotaTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_quota_endpoint_counts_what_is_left_today()
+    {
+        var host = With(("Limits:TicketsPerDay", "2"));
+        var c = await NewCustomer(host);
+        (await Raise(c)).EnsureSuccessStatusCode();
+
+        var quota = await c.GetFromJsonAsync<QuotaResponse>("/api/quota");
+
+        Assert.Equal(new QuotaResponse(2, 1), quota);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync("/api/quota")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_shared_demo_Customer_gets_the_higher_cap()
     {
         var host = With(("Limits:TicketsPerDay", "1"), ("Limits:DemoTicketsPerDay", "100000"));

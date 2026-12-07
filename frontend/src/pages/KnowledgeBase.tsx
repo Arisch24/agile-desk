@@ -91,7 +91,7 @@ export default function KnowledgeBase() {
           <Card key={a.id}>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">{a.title}</p>
+                <p className="font-medium wrap-anywhere">{a.title}</p>
                 {a.error && (
                   <p className="text-sm text-destructive">{a.error}</p>
                 )}

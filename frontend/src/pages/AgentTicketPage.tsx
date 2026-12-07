@@ -95,11 +95,11 @@ export default function AgentTicketPage() {
           {timeAgo(t.createdAt)}
         </p>
       </header>
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-12 items-start gap-4">
         {/* Everything on carbon yellow is staff-only. */}
         <aside
           aria-label="Staff only"
-          className="flex flex-col gap-3 bg-carbon p-3 lg:order-last"
+          className="col-span-12 flex flex-col gap-3 bg-carbon p-3 lg:order-last lg:col-span-4"
         >
           <AssigneePicker
             ticketId={Number(t.id)}
@@ -115,7 +115,7 @@ export default function AgentTicketPage() {
             <TicketSummary draft={t.draft} messages={t.messages} />
           )}
         </aside>
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="col-span-12 flex min-w-0 flex-col gap-3 lg:col-span-8">
           {t.messages.map((m) => (
             <Card
               key={m.id}
