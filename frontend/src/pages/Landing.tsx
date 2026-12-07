@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { homeFor, type Role } from "@/auth";
 import { links } from "@/landing";
+import { LandingSheets } from "@/pages/LandingSheets";
 import { useDemoAccounts, useSignIn } from "@/useSignIn";
 
 const stubs: { role: Role; paper: string; sees: string }[] = [
@@ -101,7 +102,10 @@ function Filed({ label, href }: { label: string; href: string | null }) {
 export default function Landing() {
   return (
     <main className="mx-auto max-w-6xl p-3 sm:p-6">
-      <section className="grid border border-ink bg-card lg:min-h-[calc(100svh-3rem)] lg:grid-cols-[1fr_22rem]">
+      <section
+        id="try"
+        className="grid border border-ink bg-card lg:min-h-[calc(100svh-3rem)] lg:grid-cols-[1fr_22rem]"
+      >
         <div className="flex flex-col justify-between gap-8 p-6 sm:p-10">
           <div data-thesis className="flex flex-col gap-4">
             <h1 className="text-5xl font-semibold tracking-tight sm:text-7xl">
@@ -128,6 +132,7 @@ export default function Landing() {
           <Stubs />
         </div>
       </section>
+      <LandingSheets />
     </main>
   );
 }
