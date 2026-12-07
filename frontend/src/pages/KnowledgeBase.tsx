@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { AdminHeading } from "@/components/AdminHeading";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function KnowledgeBase() {
@@ -74,7 +76,7 @@ export default function KnowledgeBase() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Knowledge base</h1>
+      <AdminHeading>Knowledge base</AdminHeading>
       <p className="text-sm text-muted-foreground">
         Agents get suggested replies drafted from these Articles. Internal
         Articles are for staff only; Public ones may also ground AI answers to
@@ -82,7 +84,7 @@ export default function KnowledgeBase() {
         read them.
       </p>
       <FormErrors errors={errors} />
-      {articles.isPending && <p>Loading…</p>}
+      {articles.isPending && <Skeleton className="h-16 w-full" />}
       {articles.isError && <p role="alert">Could not load articles.</p>}
       <div className="flex flex-col gap-2">
         {articles.data?.map((a) => (
@@ -96,7 +98,7 @@ export default function KnowledgeBase() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge
-                  variant={a.status === "Failed" ? "outline" : "secondary"}
+                  variant={a.status === "Failed" ? "destructive" : "secondary"}
                 >
                   {a.status === "Ready"
                     ? `Ready (${a.chunks} chunks)`
