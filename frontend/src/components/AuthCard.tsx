@@ -16,7 +16,9 @@ export function AuthCard({
     <div className="mx-auto w-full max-w-sm pt-2 sm:pt-12">
       <Card>
         <CardHeader>
-          <h1 className="font-heading text-lg font-medium">{title}</h1>
+          <h1 className="border-b border-ink pb-2 font-heading text-lg font-semibold">
+            {title}
+          </h1>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">{children}</CardContent>
       </Card>
