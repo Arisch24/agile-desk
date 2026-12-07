@@ -13,6 +13,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default"), o => o.UseVector()));
 builder.Services.AddHostedService<MigrationService>();
+builder.Services.AddHostedService<DemoResetService>(); // after migrations
 builder.Services.AddValidation();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<TicketNotifier>();

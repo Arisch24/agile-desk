@@ -40,7 +40,8 @@ export default function Signup() {
       <Alert className="border-2 border-ink font-medium">
         <AlertDescription>
           This is a public demo. Staff, including the shared demo logins, can
-          read your Tickets. Don't enter personal information.
+          read your Tickets. Everything is wiped daily. Don't enter personal
+          information.
         </AlertDescription>
       </Alert>
       <form onSubmit={submit} className="flex flex-col gap-4">

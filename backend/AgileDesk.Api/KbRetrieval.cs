@@ -15,6 +15,8 @@ public static class KbRetrieval
     {
         // `only` narrows to one audience; null means every Article (what Agent drafts use).
         var chunks = db.KbChunks.Where(c => c.Article.Status == KbStatus.Ready && (only == null || c.Article.Audience == only));
+        // Public-only means "may be sent to a Customer": never relay what an anonymous demo visitor uploaded.
+        if (only == KbAudience.Public) chunks = chunks.Where(c => !(c.Article.IsDemo && c.Article.CreatedById != null));
         if (config.GetValue<double?>("Kb:MaxDistance") is { } max)
             chunks = chunks.Where(c => c.Embedding.CosineDistance(query) <= max);
         var hits = await chunks.OrderBy(c => c.Embedding.CosineDistance(query))

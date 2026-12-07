@@ -58,7 +58,35 @@ export default function Settings() {
         </section>
       )}
       {bot.data?.canChange && <ApiKeySettings />}
+      {bot.data?.canChange && <DemoData />}
     </div>
+  );
+}
+
+function DemoData() {
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState("");
+
+  async function reset() {
+    if (!window.confirm("Delete all Tickets and visitor accounts?")) return;
+    setNotice("Resetting…");
+    const { response } = await api.POST("/api/admin/demo/reset");
+    setNotice(response.ok ? "Demo data reset." : "Could not reset.");
+    await queryClient.invalidateQueries();
+  }
+
+  return (
+    <section className="flex flex-col items-start gap-2" aria-label="Demo data">
+      <h2 className="font-medium">Demo data</h2>
+      <p className="text-sm text-muted-foreground">
+        Resets by itself once a day: Tickets and visitor accounts are removed
+        and samples are added.
+      </p>
+      <Button variant="outline" onClick={() => void reset()}>
+        Reset now
+      </Button>
+      {notice && <p role="status">{notice}</p>}
+    </section>
   );
 }
 

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { homeFor, type Role } from "@/auth";
 import { links } from "@/landing";
 import { LandingClose } from "@/pages/LandingClose";
+import { LandingScreens } from "@/pages/LandingScreens";
 import { LandingSheets } from "@/pages/LandingSheets";
 import { useDemoAccounts, useSignIn } from "@/useSignIn";
 
@@ -83,18 +84,14 @@ function Stubs() {
   );
 }
 
-function Filed({ label, href }: { label: string; href: string | null }) {
+function Filed({ label, href }: { label: string; href: string }) {
   return (
     <div className="border border-ink/40 px-3 py-2">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-sm">
-        {href ? (
-          <a href={href} className="text-primary underline">
-            {label} profile
-          </a>
-        ) : (
-          <span className="text-muted-foreground">[link to be added]</span>
-        )}
+        <a href={href} className="text-primary underline">
+          {label} profile
+        </a>
       </dd>
     </div>
   );
@@ -134,6 +131,7 @@ export default function Landing() {
         </div>
       </section>
       <LandingSheets />
+      <LandingScreens />
       <LandingClose />
     </main>
   );

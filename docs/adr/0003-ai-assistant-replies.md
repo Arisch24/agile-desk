@@ -16,3 +16,6 @@ A failed verdict (2, 4, 5, 6, 7, 8) stops the Assistant on that Ticket permanent
 Rejected: drafts only. It keeps Customers waiting for questions the Knowledge Base already answers.
 
 Risk: a wrong answer is visible to a Customer. It is off by default until `Bot:MaxDistance` is calibrated.
+
+Articles uploaded by a public demo account never ground a Reply: anyone can sign in as the demo Admin, so
+the bot could otherwise be made to send a stranger's text to a Customer.
