@@ -27,7 +27,9 @@ test("a Customer sent to the Agent queue is redirected to their own home", async
       }),
   });
   renderAt(<App />, "/queue");
-  expect(await screen.findByText(/My Tickets/)).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: /My Tickets/ })
+  ).toBeTruthy();
 });
 
 test("a 401 on login shows the error", async () => {
