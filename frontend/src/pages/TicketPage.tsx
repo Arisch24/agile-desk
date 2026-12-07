@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { api } from "@/api/client";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
+import { Serial } from "@/components/Serial";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -140,21 +141,24 @@ export default function TicketPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">
-          #{ticket.data.id} {ticket.data.subject}
+      <header className="flex flex-col gap-1 border-b border-ink pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <Serial id={ticket.data.id} />
+          <StatusBadge status={ticket.data.status} />
+        </div>
+        <h1 className="text-xl font-semibold wrap-anywhere">
+          {ticket.data.subject}
         </h1>
-        <StatusBadge status={ticket.data.status} />
-      </div>
+      </header>
       {ticket.data.assigneeDisplayName && (
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-muted-foreground">
           {ticket.data.assigneeDisplayName} is handling this.
         </p>
       )}
       {ticket.data.messages.map((m) => (
         <Card key={m.id}>
           <CardContent>
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-muted-foreground">
               {m.authorDisplayName}
               {m.authorIsCustomer
                 ? ""
@@ -164,7 +168,7 @@ export default function TicketPage() {
               · {timeAgo(m.createdAt)}
             </p>
             {/* Plain text only, never HTML. */}
-            <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+            <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{m.body}</p>
           </CardContent>
         </Card>
       ))}
