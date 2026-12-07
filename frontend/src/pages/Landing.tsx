@@ -105,7 +105,7 @@ export default function Landing() {
     <main className="mx-auto max-w-6xl p-3 sm:p-6">
       <section
         id="try"
-        className="grid border border-ink bg-card lg:min-h-[calc(100svh-3rem)] lg:grid-cols-[1fr_22rem]"
+        className="grid border border-ink bg-card lg:min-h-[34rem] lg:grid-cols-[1fr_22rem]"
       >
         <div className="flex flex-col justify-between gap-8 p-6 sm:p-10">
           <div data-thesis className="flex flex-col gap-4">
