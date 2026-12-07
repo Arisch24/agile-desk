@@ -414,6 +414,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{id}/human": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketDetail"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tickets/{id}/resolve": {
         parameters: {
             query?: never;
@@ -1377,6 +1423,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BotSettingsResponse"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetBotRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BotSettingsResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/llm": {
         parameters: {
             query?: never;
@@ -1555,6 +1668,7 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
+            authorIsAssistant: boolean;
         };
         AgentPostMessageRequest: {
             body: string;
@@ -1576,6 +1690,7 @@ export interface components {
             triage: components["schemas"]["TriageInfo"];
             messages: components["schemas"]["AgentMessageDto"][];
             draft?: null | components["schemas"]["DraftDto"];
+            assistantStoppedReason?: null | components["schemas"]["AssistantStop"];
         };
         AgentTicketSummary: {
             /** Format: int32 */
@@ -1590,6 +1705,12 @@ export interface components {
         };
         AssignRequest: {
             agentId: null | string;
+        };
+        /** @enum {unknown} */
+        AssistantStop: "AgentReplied" | "Assigned" | "CustomerAskedForHuman" | "NotAnswerable" | "ReplyLimit" | "Escalated" | null;
+        BotSettingsResponse: {
+            enabled: boolean;
+            canChange: boolean;
         };
         CreateAgentRequest: {
             email: string;
@@ -1623,7 +1744,7 @@ export interface components {
             summary?: null | string;
         };
         /** @enum {unknown} */
-        DraftStatus: "Ready" | "NoMatch" | "Skipped" | "Failed";
+        DraftStatus: "Ready" | "NoMatch" | "Skipped" | "Failed" | "Sent";
         HealthResponse: {
             status: string;
             database: boolean;
@@ -1709,6 +1830,7 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
+            authorIsAssistant: boolean;
         };
         /** @enum {unknown} */
         MessageKind: "Reply" | "InternalNote";
@@ -1727,6 +1849,9 @@ export interface components {
             email: string;
             password: string;
             displayName: string;
+        };
+        SetBotRequest: {
+            enabled: boolean;
         };
         SetKbAudienceRequest: {
             audience: components["schemas"]["KbAudience"];
@@ -1761,6 +1886,7 @@ export interface components {
             createdAt: string;
             assigneeDisplayName: null | string;
             messages: components["schemas"]["MessageDto"][];
+            canAskForHuman: boolean;
         };
         /** @enum {unknown} */
         TicketPriority: "Low" | "Normal" | "High" | "Urgent" | null;

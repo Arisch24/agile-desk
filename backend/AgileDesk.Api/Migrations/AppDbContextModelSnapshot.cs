@@ -93,6 +93,9 @@ namespace AgileDesk.Api.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsAssistant")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsDemo")
                         .HasColumnType("boolean");
 
@@ -294,6 +297,10 @@ namespace AgileDesk.Api.Migrations
 
                     b.Property<int>("AssistRuns")
                         .HasColumnType("integer");
+
+                    b.Property<string>("AssistantStoppedReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("Category")
                         .HasMaxLength(20)

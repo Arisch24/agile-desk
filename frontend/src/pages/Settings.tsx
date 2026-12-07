@@ -8,7 +8,60 @@ import { Button } from "@/components/ui/button";
 
 const KEY = ["llm-settings"];
 
+const BOT = ["bot-settings"];
+
 export default function Settings() {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState("");
+  const bot = useQuery({
+    queryKey: BOT,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/admin/settings/bot");
+      if (!data) throw new Error("Could not load settings");
+      return data;
+    },
+  });
+
+  async function toggle(enabled: boolean) {
+    setError("");
+    const { data, response } = await api.PUT("/api/admin/settings/bot", {
+      body: { enabled },
+    });
+    if (!response.ok || !data) return setError("Could not change the setting.");
+    queryClient.setQueryData(BOT, data);
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <h1 className="text-xl font-semibold">Settings</h1>
+      {bot.isPending && <p>Loading…</p>}
+      {bot.isError && <p role="alert">Could not load settings.</p>}
+      {bot.data && (
+        <section className="flex flex-col gap-2" aria-label="AI assistant">
+          <h2 className="font-medium">AI assistant</h2>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={bot.data.enabled}
+              disabled={!bot.data.canChange}
+              onChange={(e) => void toggle(e.target.checked)}
+            />
+            Answer Customers automatically
+          </label>
+          <p className="text-sm text-muted-foreground">
+            It answers only from Public Articles when confident, and hands over
+            to an Agent otherwise.
+            {!bot.data.canChange && " Read only on the demo account."}
+          </p>
+          {error && <p role="alert">{error}</p>}
+        </section>
+      )}
+      {bot.data?.canChange && <ApiKeySettings />}
+    </div>
+  );
+}
+
+function ApiKeySettings() {
   const queryClient = useQueryClient();
   const [apiKey, setApiKey] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
@@ -89,7 +142,6 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
       {settings.isPending && <p>Loading…</p>}
       {settings.isError && <p role="alert">Could not load settings.</p>}
       {s && (

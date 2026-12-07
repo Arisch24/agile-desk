@@ -13,11 +13,13 @@ public record PostMessageRequest([Required, StringLength(5000)] string Body);
 
 public record TicketSummary(int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
-public record MessageDto(int Id, string AuthorDisplayName, bool AuthorIsCustomer, string Body, DateTimeOffset CreatedAt);
+public record MessageDto(
+    int Id, string AuthorDisplayName, bool AuthorIsCustomer, string Body, DateTimeOffset CreatedAt, bool AuthorIsAssistant);
 
 // Customers see only the Assignee's display name, nothing else about them.
 public record TicketDetail(
-    int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, string? AssigneeDisplayName, List<MessageDto> Messages);
+    int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, string? AssigneeDisplayName, List<MessageDto> Messages,
+    bool CanAskForHuman);
 
 public static class TicketEndpoints
 {
@@ -28,7 +30,7 @@ public static class TicketEndpoints
 
         tickets.MapPost("/", async (
             CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db,
-            TriageQueue triage, AssistQueue assist, TicketNotifier live, IConfiguration config) =>
+            TriageQueue triage, TicketNotifier live, IConfiguration config) =>
         {
             var now = DateTimeOffset.UtcNow;
             var customer = (await users.GetUserAsync(principal))!;
@@ -57,7 +59,6 @@ public static class TicketEndpoints
             db.Tickets.Add(ticket);
             await db.SaveChangesAsync();
             triage.Enqueue(ticket.Id); // Triage runs in the background; the Ticket is already saved.
-            assist.Enqueue(ticket.Id);
             await live.Changed(ticket.Id, customerId);
 
             var detail = await LoadDetail(db, ticket.Id, customerId);
@@ -103,6 +104,19 @@ public static class TicketEndpoints
         }).Produces<TicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
           .ProducesProblem(StatusCodes.Status429TooManyRequests).RequireRateLimiting("tickets");
 
+        tickets.MapPost("/{id:int}/human", async (
+            int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
+        {
+            var customerId = users.GetUserId(principal)!;
+            var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
+            if (ticket is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+
+            ticket.AskForHuman(DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+            await live.Changed(id, customerId);
+            return Results.Ok(await LoadDetail(db, id, customerId));
+        }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
+
         tickets.MapPost("/{id:int}/resolve", async (
             int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
         {
@@ -126,7 +140,8 @@ public static class TicketEndpoints
                 t.Messages
                     .Where(m => m.Kind == MessageKind.Reply)
                     .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                    .Select(m => new MessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Body, m.CreatedAt))
-                    .ToList()))
+                    .Select(m => new MessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Body, m.CreatedAt, m.Author.IsAssistant))
+                    .ToList(),
+                t.AssistantStoppedReason == null && t.Messages.Any(m => m.Author.IsAssistant)))
             .FirstOrDefaultAsync();
 }

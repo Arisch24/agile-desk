@@ -22,7 +22,8 @@ public record TriageOverrideRequest(string? Category = null, string? Priority = 
 public record AgentCustomer(string DisplayName, string Email);
 
 public record AgentMessageDto(
-    int Id, string AuthorDisplayName, bool AuthorIsCustomer, MessageKind Kind, string Body, DateTimeOffset CreatedAt);
+    int Id, string AuthorDisplayName, bool AuthorIsCustomer, MessageKind Kind, string Body, DateTimeOffset CreatedAt,
+    bool AuthorIsAssistant);
 
 public record AgentPostMessageRequest(
     [Required, StringLength(5000)] string Body, MessageKind Kind = MessageKind.Reply, bool Resolve = false);
@@ -30,7 +31,7 @@ public record AgentPostMessageRequest(
 public record AgentTicketDetail(
     int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     AgentCustomer Customer, AgentAssignee? Assignee, TriageInfo Triage, List<AgentMessageDto> Messages,
-    DraftDto? Draft = null);
+    DraftDto? Draft = null, AssistantStop? AssistantStoppedReason = null);
 
 public static class AgentEndpoints
 {
@@ -118,6 +119,7 @@ public static class AgentEndpoints
             {
                 AuthorId = users.GetUserId(principal)!, Body = req.Body.Trim(), Kind = req.Kind, CreatedAt = DateTimeOffset.UtcNow,
             }, req.Resolve);
+            if (req.Kind == MessageKind.Reply) ticket.AssistantStoppedReason ??= AssistantStop.AgentReplied;
             await db.SaveChangesAsync();
             // The Customer has been answered, so the draft is spent.
             if (req.Kind == MessageKind.Reply) await db.TicketDrafts.Where(d => d.TicketId == id).ExecuteDeleteAsync();
@@ -141,6 +143,7 @@ public static class AgentEndpoints
                     });
             }
             ticket.AssigneeId = req.AgentId;
+            if (req.AgentId is not null) ticket.AssistantStoppedReason ??= AssistantStop.Assigned;
             await db.SaveChangesAsync();
             await live.Changed(id, ticket.CustomerId);
             return Results.Ok(await LoadDetail(db, id));
@@ -189,7 +192,9 @@ public static class AgentEndpoints
     {
         var detail = await Detail(db, id);
         var draft = await db.TicketDrafts.AsNoTracking().FirstOrDefaultAsync(d => d.TicketId == id);
-        return detail is null || draft is null ? detail : detail with { Draft = Drafting.ToDto(draft) };
+        if (detail is null) return null;
+        var stopped = await db.Tickets.Where(t => t.Id == id).Select(t => t.AssistantStoppedReason).FirstAsync();
+        return detail with { Draft = draft is null ? null : Drafting.ToDto(draft), AssistantStoppedReason = stopped };
     }
 
     private static Task<AgentTicketDetail?> Detail(AppDbContext db, int id) =>
@@ -202,7 +207,7 @@ public static class AgentEndpoints
                 TriageOf(t),
                 t.Messages
                     .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                    .Select(m => new AgentMessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Kind, m.Body, m.CreatedAt))
+                    .Select(m => new AgentMessageDto(m.Id, m.Author.DisplayName, m.AuthorId == t.CustomerId, m.Kind, m.Body, m.CreatedAt, m.Author.IsAssistant))
                     .ToList()))
             .FirstOrDefaultAsync();
 }

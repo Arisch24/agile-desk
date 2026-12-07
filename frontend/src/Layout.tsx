@@ -83,11 +83,9 @@ export default function Layout() {
                     <DropdownMenuItem render={<Link to="/kb" />}>
                       Knowledge base
                     </DropdownMenuItem>
-                    {!me.data.isDemo && (
-                      <DropdownMenuItem render={<Link to="/settings" />}>
-                        Settings
-                      </DropdownMenuItem>
-                    )}
+                    <DropdownMenuItem render={<Link to="/settings" />}>
+                      Settings
+                    </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>

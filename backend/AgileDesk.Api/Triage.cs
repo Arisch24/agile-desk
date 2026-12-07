@@ -100,7 +100,7 @@ public class TriageQueue
 
 // One Ticket at a time keeps bursts inside the free tier's per-minute limit.
 public class TriageWorker(
-    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, TicketNotifier live, LlmBudget budget, LlmClients llm, ILogger<TriageWorker> log) : BackgroundService
+    TriageQueue queue, IServiceScopeFactory scopes, IConfiguration config, TicketNotifier live, LlmBudget budget, LlmClients llm, AssistQueue assist, ILogger<TriageWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -110,6 +110,7 @@ public class TriageWorker(
             try { await Triage(id, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) { log.LogError(e, "Triage of Ticket {Id} crashed; it stays Untriaged.", id); }
+            assist.Enqueue(id); // after Triage, whatever its outcome: the Assistant's gates read Priority and Sentiment
         }
     }
 
