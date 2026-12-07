@@ -46,3 +46,21 @@ test("an anonymous visit to / shows the three demo stubs, and Agent lands on the
 
   expect(await screen.findByRole("heading", { name: "Queue" })).toBeTruthy();
 });
+
+test("the sample sheets need no network beyond the session and demo accounts", async () => {
+  stubApi({
+    "GET /api/auth/me": () => new Response(null, { status: 401 }),
+    "GET /api/auth/demo-accounts": () => Response.json(accounts),
+  });
+  renderAt(<App />, "/");
+
+  expect(
+    await screen.findByText("#0042 Charged twice this month")
+  ).toBeTruthy();
+  const paths = vi
+    .mocked(fetch)
+    .mock.calls.map(([r]) => new URL((r as Request).url).pathname);
+  expect(
+    paths.every((p) => p === "/api/auth/me" || p === "/api/auth/demo-accounts")
+  ).toBe(true);
+});
