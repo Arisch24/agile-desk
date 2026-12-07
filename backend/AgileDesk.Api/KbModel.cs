@@ -6,6 +6,10 @@ namespace AgileDesk.Api;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum KbStatus { Pending, Ready, Failed }
 
+// Internal: staff only. Public: may also ground AI answers to Customers.
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum KbAudience { Internal, Public }
+
 // A Knowledge Base entry written by an Admin (or seeded by the app: CreatedById null).
 public class KbArticle
 {
@@ -13,6 +17,7 @@ public class KbArticle
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
     public KbStatus Status { get; set; } = KbStatus.Pending;
+    public KbAudience Audience { get; set; } = KbAudience.Internal;
     public string? Error { get; set; }
     public int EmbedAttempts { get; set; }
     public bool IsDemo { get; set; }

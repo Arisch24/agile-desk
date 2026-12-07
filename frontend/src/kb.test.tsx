@@ -46,7 +46,11 @@ test("picking a .md file fills Title and Body, and Add posts them as JSON", asyn
   fireEvent.click(screen.getByRole("button", { name: "Add Article" }));
 
   await waitFor(() =>
-    expect(posted).toEqual({ title: "refunds", body: "# Hi\n\nBody text" })
+    expect(posted).toEqual({
+      title: "refunds",
+      body: "# Hi\n\nBody text",
+      audience: "Internal",
+    })
   );
 });
 
@@ -93,4 +97,31 @@ test("Delete is only offered when the server says canDelete", async () => {
 
   expect(await screen.findByText("A2")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+});
+
+test("ticking Public posts the Article as Public", async () => {
+  let posted: unknown;
+  stubApi({ "GET /api/admin/kb": () => Response.json([]) });
+  const base = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (req: Request) => {
+      if (req.method === "POST") {
+        posted = await req.json();
+        return Response.json({}, { status: 201 });
+      }
+      return base(req);
+    })
+  );
+  renderAt(<KnowledgeBase />);
+  fireEvent.change(await screen.findByLabelText("Title"), {
+    target: { value: "T" },
+  });
+  fireEvent.change(screen.getByLabelText("Body"), { target: { value: "B" } });
+  fireEvent.click(screen.getByLabelText(/Public: may also ground/));
+  fireEvent.click(screen.getByRole("button", { name: "Add Article" }));
+
+  await waitFor(() =>
+    expect(posted).toEqual({ title: "T", body: "B", audience: "Public" })
+  );
 });

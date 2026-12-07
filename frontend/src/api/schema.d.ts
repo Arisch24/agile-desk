@@ -1311,6 +1311,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/kb/{id}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetKbAudienceRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/llm": {
         parameters: {
             query?: never;
@@ -1532,6 +1589,7 @@ export interface components {
         CreateKbArticleRequest: {
             title: string;
             body: string;
+            audience?: components["schemas"]["KbAudience"];
         };
         CreateTicketRequest: {
             subject: string;
@@ -1571,6 +1629,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             body: string;
+            audience: components["schemas"]["KbAudience"];
         };
         KbArticleRow: {
             /** Format: int32 */
@@ -1584,7 +1643,10 @@ export interface components {
             canDelete: boolean;
             /** Format: date-time */
             createdAt: string;
+            audience: components["schemas"]["KbAudience"];
         };
+        /** @enum {unknown} */
+        KbAudience: "Internal" | "Public";
         KbSource: {
             /** Format: int32 */
             articleId: number | string;
@@ -1642,6 +1704,9 @@ export interface components {
             email: string;
             password: string;
             displayName: string;
+        };
+        SetKbAudienceRequest: {
+            audience: components["schemas"]["KbAudience"];
         };
         SetLlmKeyRequest: {
             apiKey: string;

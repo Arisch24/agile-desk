@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             a.Property(x => x.Title).HasMaxLength(200);
             a.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            a.Property(x => x.Audience).HasConversion<string>().HasMaxLength(10).HasDefaultValue(KbAudience.Internal);
             a.Property(x => x.Error).HasMaxLength(500);
             a.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
             a.HasIndex(x => new { x.CreatedById, x.CreatedAt }); // per-Admin upload cap
