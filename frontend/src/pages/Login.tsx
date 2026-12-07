@@ -7,6 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { errorMessages, homeFor, useMe } from "@/auth";
 
+// The three copies of the pad: white for the Customer, carbon for staff, pink for the Admin.
+const stub: Record<string, string> = {
+  Customer: "bg-card",
+  Agent: "bg-carbon",
+  Admin: "bg-copy-pink",
+};
+
 export default function Login() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -101,20 +108,16 @@ export default function Login() {
                 enter real information.
               </p>
             </div>
-            <ul className="flex flex-col divide-y">
+            <ul className="flex flex-col gap-2">
               {demo.data.map((a) => (
                 <li
                   key={a.role}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+                  className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border border-ink/30 p-3 ${stub[a.role] ?? "bg-card"}`}
                 >
                   <div className="min-w-0 flex-1 basis-44 text-sm">
                     <p className="font-medium">{a.role}</p>
-                    <p className="font-mono text-xs break-all text-muted-foreground">
-                      {a.email}
-                    </p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {a.password}
-                    </p>
+                    <p className="font-mono text-xs break-all">{a.email}</p>
+                    <p className="font-mono text-xs">{a.password}</p>
                   </div>
                   <Button
                     variant="outline"
