@@ -8,8 +8,9 @@ public record KbHit(int ArticleId, string Title, string Text, double Distance);
 
 public static class KbRetrieval
 {
-    // Nearest chunks of Ready Articles: TopK, then dropping anything farther than the best hit plus
-    // Kb:RelativeMargin (an off-topic Article that merely ranks 2nd), and farther than Kb:MaxDistance if set.
+    // Nearest chunks of Ready Articles: TopK, then dropping whole Articles whose closest chunk is farther than
+    // the best hit plus Kb:RelativeMargin (off-topic, merely ranked 2nd). A kept Article keeps its other
+    // sections: the answer is often split across them. Kb:MaxDistance, if set, still applies to every chunk.
     public static async Task<List<KbHit>> FindAsync(AppDbContext db, Vector query, IConfiguration config, CancellationToken ct, KbAudience? only = null)
     {
         // `only` narrows to one audience; null means every Article (what Agent drafts use).
@@ -22,6 +23,7 @@ public static class KbRetrieval
             .ToListAsync(ct);
         if (hits.Count == 0) return hits;
         var limit = hits[0].Distance + config.GetValue("Kb:RelativeMargin", 0.08);
-        return hits.Where(h => h.Distance <= limit).ToList();
+        var relevant = hits.Where(h => h.Distance <= limit).Select(h => h.ArticleId).ToHashSet();
+        return hits.Where(h => relevant.Contains(h.ArticleId)).ToList();
     }
 }
