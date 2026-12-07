@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { AdminHeading } from "@/components/AdminHeading";
 import { errorMessages } from "@/auth";
 import { Field, FormErrors } from "@/components/AuthCard";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +34,7 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-xl font-semibold">Settings</h1>
+      <AdminHeading>Settings</AdminHeading>
       {bot.isPending && <p>Loading…</p>}
       {bot.isError && <p role="alert">Could not load settings.</p>}
       {bot.data && (

@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { AdminHeading } from "@/components/AdminHeading";
 import { errorMessages } from "@/auth";
 import { Field, FormErrors } from "@/components/AuthCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Staff() {
   const queryClient = useQueryClient();
@@ -52,16 +54,20 @@ export default function Staff() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Staff</h1>
+      <AdminHeading>Staff</AdminHeading>
       <FormErrors errors={errors} />
-      {staff.isPending && <p>Loading…</p>}
+      {staff.isPending && <Skeleton className="h-16 w-full" />}
       {staff.isError && <p role="alert">Could not load staff.</p>}
       <div className="flex flex-col gap-2">
         {staff.data?.map((s) => (
-          <Card key={s.id} className={s.active ? "" : "opacity-60"}>
+          <Card key={s.id} className={s.active ? "" : "bg-muted"}>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">{s.displayName}</p>
+                <p
+                  className={`font-medium ${s.active ? "" : "text-muted-foreground line-through"}`}
+                >
+                  {s.displayName}
+                </p>
                 <p className="truncate text-sm text-muted-foreground">
                   {s.email}
                 </p>
