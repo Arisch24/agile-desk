@@ -1620,6 +1620,7 @@ export interface components {
             forMessageId: number | string;
             /** Format: date-time */
             createdAt: string;
+            summary?: null | string;
         };
         /** @enum {unknown} */
         DraftStatus: "Ready" | "NoMatch" | "Skipped" | "Failed";

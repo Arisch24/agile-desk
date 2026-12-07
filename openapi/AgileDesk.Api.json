@@ -1672,6 +1672,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

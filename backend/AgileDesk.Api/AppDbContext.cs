@@ -62,6 +62,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             d.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
             d.Property(x => x.Body).HasMaxLength(Suggesting.MaxDraft);
             d.Property(x => x.Reason).HasMaxLength(200);
+            d.Property(x => x.Summary).HasMaxLength(Suggesting.MaxSummary);
             d.HasOne<Ticket>().WithOne().HasForeignKey<TicketDraft>(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<KbArticle>(a =>

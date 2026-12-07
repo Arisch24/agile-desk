@@ -385,6 +385,10 @@ namespace AgileDesk.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<string>("Summary")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
                     b.HasKey("TicketId");
 
                     b.ToTable("TicketDrafts");

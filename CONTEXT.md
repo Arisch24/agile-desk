@@ -94,6 +94,9 @@ An Article an Admin marked as safe to ground AI answers shown to Customers. Cust
 All Articles. One shared set for the single organization.
 _Avoid_: Wiki, docs
 
+**Ticket Summary**:
+An AI-written recap of a Ticket's thread for staff taking it over. Never shown to the Customer.
+
 **Suggested Reply**:
 An AI draft of a Reply, written from the most relevant Articles when a Customer writes, and kept on the Ticket for staff. An Agent reviews and sends it; it is never sent by itself. Sending any Reply discards it.
 _Avoid_: Auto-reply, bot answer
