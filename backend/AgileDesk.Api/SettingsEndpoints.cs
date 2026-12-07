@@ -49,6 +49,14 @@ public static class SettingsEndpoints
             return Results.Ok(new BotSettingsResponse(req.Enabled, true));
         }).AddEndpointFilter(RealAdmin).Produces<BotSettingsResponse>().ProducesProblem(StatusCodes.Status403Forbidden);
 
+        // The nightly job on demand.
+        api.MapPost("/admin/demo/reset", async (IServiceProvider services, CancellationToken ct) =>
+        {
+            await DemoReset.RunAsync(services, onlyIfDue: false, ct);
+            return Results.NoContent();
+        }).RequireAuthorization(Policies.Admin).AddEndpointFilter(RealAdmin)
+          .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status403Forbidden);
+
         // Real Admins only: the public demo Admin must never see or change the shared key.
         var g = api.MapGroup("/admin/settings/llm").RequireAuthorization(Policies.Admin).AddEndpointFilter(RealAdmin);
 
