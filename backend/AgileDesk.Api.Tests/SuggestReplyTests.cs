@@ -90,7 +90,7 @@ public class SuggestReplyTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Internal_Notes_never_reach_the_prompt_and_nothing_is_stored()
+    public async Task Internal_Notes_never_reach_the_prompt_and_the_Customer_sees_no_draft()
     {
         var (customer, ticketId, subject, token) = await RaiseTicket();
         await ReadyArticle($"Refund policy {token}", $"Refunds take five days. {token}");
@@ -98,13 +98,12 @@ public class SuggestReplyTests(ApiFactory factory)
         var agent = await factory.As("Agent");
         (await agent.PostAsJsonAsync($"/api/agent/tickets/{ticketId}/messages",
             new { body = "secret-xyz internal only", kind = "InternalNote" })).EnsureSuccessStatusCode();
-        var before = await agent.GetStringAsync($"/api/agent/tickets/{ticketId}");
         var customerBefore = await customer.GetStringAsync($"/api/tickets/{ticketId}");
 
         (await Suggest(agent, ticketId)).EnsureSuccessStatusCode();
 
         Assert.DoesNotContain("secret-xyz", PromptFor(subject).Last().Text);
-        Assert.Equal(before, await agent.GetStringAsync($"/api/agent/tickets/{ticketId}"));
+        Assert.Equal("Draft", (await agent.GetFromJsonAsync<AgentTicketDetail>($"/api/agent/tickets/{ticketId}"))!.Draft!.Body);
         Assert.Equal(customerBefore, await customer.GetStringAsync($"/api/tickets/{ticketId}"));
     }
 

@@ -32,6 +32,7 @@ public class Ticket
     public TriageSource? SentimentSource { get; set; }
     public string? TriageRationale { get; set; } // The AI's, kept even after an Agent overrides a field.
     public int TriageAttempts { get; set; }
+    public int AssistRuns { get; set; } // automatic drafts spent on this Ticket
 
     // Only a real change marks the field as set by an Agent. The AI's rationale is kept as written.
     public void OverrideTriage(TicketCategory? category, TicketPriority? priority, TicketSentiment? sentiment)

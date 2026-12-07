@@ -15,7 +15,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
     public DbSet<KbArticle> KbArticles => Set<KbArticle>();
     public DbSet<KbChunk> KbChunks => Set<KbChunk>();
-    public DbSet<SuggestionUsage> SuggestionUsages => Set<SuggestionUsage>();
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<TicketDraft> TicketDrafts => Set<TicketDraft>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -49,7 +50,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             a.Property(x => x.Key).HasMaxLength(100);
             a.Property(x => x.Value).HasMaxLength(2000);
         });
-        builder.Entity<SuggestionUsage>().HasKey(x => new { x.UserId, x.Day });
+        builder.Entity<AiUsage>(u =>
+        {
+            u.HasKey(x => new { x.UserId, x.Day, x.Purpose });
+            u.Property(x => x.Purpose).HasMaxLength(20);
+        });
+        builder.Entity<TicketDraft>(d =>
+        {
+            d.HasKey(x => x.TicketId);
+            d.Property(x => x.TicketId).ValueGeneratedNever();
+            d.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            d.Property(x => x.Body).HasMaxLength(Suggesting.MaxDraft);
+            d.Property(x => x.Reason).HasMaxLength(200);
+            d.HasOne<Ticket>().WithOne().HasForeignKey<TicketDraft>(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<KbArticle>(a =>
         {
             a.Property(x => x.Title).HasMaxLength(200);

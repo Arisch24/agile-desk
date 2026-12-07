@@ -29,7 +29,8 @@ public record AgentPostMessageRequest(
 
 public record AgentTicketDetail(
     int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    AgentCustomer Customer, AgentAssignee? Assignee, TriageInfo Triage, List<AgentMessageDto> Messages);
+    AgentCustomer Customer, AgentAssignee? Assignee, TriageInfo Triage, List<AgentMessageDto> Messages,
+    DraftDto? Draft = null);
 
 public static class AgentEndpoints
 {
@@ -118,6 +119,8 @@ public static class AgentEndpoints
                 AuthorId = users.GetUserId(principal)!, Body = req.Body.Trim(), Kind = req.Kind, CreatedAt = DateTimeOffset.UtcNow,
             }, req.Resolve);
             await db.SaveChangesAsync();
+            // The Customer has been answered, so the draft is spent.
+            if (req.Kind == MessageKind.Reply) await db.TicketDrafts.Where(d => d.TicketId == id).ExecuteDeleteAsync();
             await live.Changed(id, ticket.CustomerId, customerSees: req.Kind != MessageKind.InternalNote);
             return Results.Ok(await LoadDetail(db, id));
         }).Produces<AgentTicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
@@ -182,7 +185,14 @@ public static class AgentEndpoints
     private static TriageInfo TriageOf(Ticket t) => new(
         t.Category, t.Priority, t.Sentiment, t.CategorySource, t.PrioritySource, t.SentimentSource, t.TriageRationale);
 
-    private static Task<AgentTicketDetail?> LoadDetail(AppDbContext db, int id) =>
+    private static async Task<AgentTicketDetail?> LoadDetail(AppDbContext db, int id)
+    {
+        var detail = await Detail(db, id);
+        var draft = await db.TicketDrafts.AsNoTracking().FirstOrDefaultAsync(d => d.TicketId == id);
+        return detail is null || draft is null ? detail : detail with { Draft = Drafting.ToDto(draft) };
+    }
+
+    private static Task<AgentTicketDetail?> Detail(AppDbContext db, int id) =>
         db.Tickets
             .Where(t => t.Id == id)
             .Select(t => new AgentTicketDetail(

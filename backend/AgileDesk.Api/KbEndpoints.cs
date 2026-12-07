@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.AI;
-using Pgvector;
-using Pgvector.EntityFrameworkCore;
 
 namespace AgileDesk.Api;
 
@@ -113,7 +110,7 @@ public static class KbEndpoints
           .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    // Agents (and Admins) read Articles and ask for a draft. Nothing here writes to a Ticket.
+    // Agents (and Admins) read Articles and ask for a draft. It is stored for staff, never sent.
     private static void MapAgentSide(RouteGroupBuilder api)
     {
         var agent = api.MapGroup("/agent").RequireAuthorization(Policies.Agent);
@@ -130,13 +127,8 @@ public static class KbEndpoints
             int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, LlmBudget budget,
             IServiceProvider sp, LlmClients llm, IConfiguration config, CancellationToken ct) =>
         {
-            var t = await db.Tickets.Where(x => x.Id == id).Select(x => new
-            {
-                x.Subject,
-                Thread = x.Messages.Where(m => m.Kind == MessageKind.Reply).OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
-                    .Select(m => new { FromCustomer = m.AuthorId == x.CustomerId, m.Body }).ToList(),
-            }).FirstOrDefaultAsync(ct);
-            if (t is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+            var subject = await db.Tickets.Where(x => x.Id == id).Select(x => x.Subject).FirstOrDefaultAsync(ct);
+            if (subject is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
 
             var chat = llm.Chat();
             var embedder = llm.Embedder();
@@ -146,63 +138,24 @@ public static class KbEndpoints
             // Per-user daily cap (atomic), higher for the shared demo accounts.
             var caller = (await users.GetUserAsync(principal))!;
             var cap = caller.IsDemo ? config.GetValue("Limits:DemoSuggestionsPerDay", 100) : config.GetValue("Limits:SuggestionsPerDay", 20);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
             // Demo accounts are public and a demo Admin can mint more, so they share one daily pool.
-            var userId = caller.IsDemo ? "demo" : caller.Id;
-            var taken = await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO "SuggestionUsages" ("UserId", "Day", "Calls") VALUES ({userId}, {today}, 1)
-                ON CONFLICT ("UserId", "Day") DO UPDATE SET "Calls" = "SuggestionUsages"."Calls" + 1 WHERE "SuggestionUsages"."Calls" < {cap}
-                """, ct) > 0;
-            if (!taken)
+            if (!await AiUsage.TryTake(db, caller.IsDemo ? "demo" : caller.Id, "suggest", cap, ct))
                 return Results.Problem($"You've reached today's limit of {cap} suggestions.", statusCode: StatusCodes.Status429TooManyRequests);
 
-            var timeout = TimeSpan.FromSeconds(config.GetValue("Suggest:TimeoutSeconds", 30));
-            const string unavailable = "Couldn't generate a suggestion. Try again.";
-            var budgetUsed = Results.Problem("Today's AI budget is used up.", statusCode: StatusCodes.Status429TooManyRequests);
-
-            // Internal Notes are never part of the thread (filtered above), so they can't leak into a prompt.
-            var firstCustomer = t.Thread.FirstOrDefault(m => m.FromCustomer)?.Body ?? "";
-            var lastCustomer = t.Thread.LastOrDefault(m => m.FromCustomer)?.Body ?? "";
-            var queryText = $"{t.Subject}\n{firstCustomer}\n{lastCustomer}";
-            if (queryText.Length > Suggesting.MaxQuery) queryText = queryText[..Suggesting.MaxQuery];
-
-            Vector query;
+            var thread = await Drafting.Thread(db, id, ct);
             try
             {
-                if (!await budget.TryTake(db, "Suggested Replies", ct)) return budgetUsed;
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(timeout);
-                var emb = await embedder.GenerateAsync([queryText], new EmbeddingGenerationOptions { Dimensions = Kb.Dimensions }, cts.Token);
-                if (emb.Count != 1 || emb[0].Vector.Length != Kb.Dimensions) throw new InvalidOperationException("Unexpected embedding size.");
-                query = new Vector(emb[0].Vector);
-            }
-            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                sp.GetRequiredService<ILogger<LlmBudget>>().LogWarning(e, "Suggestion embedding for Ticket {Id} failed.", id);
-                return Results.Problem(unavailable, statusCode: StatusCodes.Status502BadGateway);
-            }
-
-            var hits = await KbRetrieval.FindAsync(db, query, config, ct);
-            if (hits.Count == 0) return Results.Ok(new SuggestReplyResponse(null, []));
-
-            try
-            {
-                if (!await budget.TryTake(db, "Suggested Replies", ct)) return budgetUsed;
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(timeout);
-                var response = await chat.GetResponseAsync(
-                    Suggesting.Prompt(t.Subject, t.Thread.Select(m => (m.FromCustomer, m.Body)), hits.Select(h => (h.Title, h.Text))),
-                    new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, cts.Token);
-                var parsed = Suggesting.Parse(response.Text, hits.Count) ?? throw new InvalidOperationException("Unusable draft.");
-                // Sources are only the Articles the draft says it used, not everything that was retrieved.
-                var sources = parsed.Cited.Select(n => hits[n - 1]).DistinctBy(h => h.ArticleId)
-                    .Select(h => new KbSource(h.ArticleId, h.Title)).ToList();
-                return Results.Ok(new SuggestReplyResponse(parsed.Draft, sources));
+                var result = await Drafting.Run(db, chat, embedder, budget, config, subject, thread, ceiling: null, ct);
+                if (result.Status == DraftStatus.Skipped)
+                    return Results.Problem(result.Reason, statusCode: StatusCodes.Status429TooManyRequests);
+                if (thread.LastOrDefault(m => m.FromCustomer) is { } latest)
+                    await Drafting.Save(db, id, latest.Id, result, ct);
+                return Results.Ok(new SuggestReplyResponse(result.Body, result.Sources));
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 sp.GetRequiredService<ILogger<LlmBudget>>().LogWarning(e, "Suggestion for Ticket {Id} failed.", id);
-                return Results.Problem(unavailable, statusCode: StatusCodes.Status502BadGateway);
+                return Results.Problem("Couldn't generate a suggestion. Try again.", statusCode: StatusCodes.Status502BadGateway);
             }
         }).Produces<SuggestReplyResponse>().ProducesProblem(StatusCodes.Status404NotFound)
           .ProducesProblem(StatusCodes.Status429TooManyRequests).ProducesProblem(StatusCodes.Status502BadGateway)

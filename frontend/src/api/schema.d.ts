@@ -397,6 +397,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1566,6 +1575,7 @@ export interface components {
             assignee: null | components["schemas"]["AgentAssignee"];
             triage: components["schemas"]["TriageInfo"];
             messages: components["schemas"]["AgentMessageDto"][];
+            draft?: null | components["schemas"]["DraftDto"];
         };
         AgentTicketSummary: {
             /** Format: int32 */
@@ -1601,6 +1611,18 @@ export interface components {
             email?: string;
             password?: string;
         };
+        DraftDto: {
+            status: components["schemas"]["DraftStatus"];
+            body: null | string;
+            sources: components["schemas"]["KbSource"][];
+            reason: null | string;
+            /** Format: int32 */
+            forMessageId: number | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        DraftStatus: "Ready" | "NoMatch" | "Skipped" | "Failed";
         HealthResponse: {
             status: string;
             database: boolean;
