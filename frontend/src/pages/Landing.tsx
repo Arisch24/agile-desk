@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { homeFor, type Role } from "@/auth";
 import { links } from "@/landing";
+import { LandingClose } from "@/pages/LandingClose";
 import { LandingSheets } from "@/pages/LandingSheets";
 import { useDemoAccounts, useSignIn } from "@/useSignIn";
 
@@ -133,6 +134,7 @@ export default function Landing() {
         </div>
       </section>
       <LandingSheets />
+      <LandingClose />
     </main>
   );
 }

@@ -18,7 +18,7 @@ Agile Desk is a portfolio AI support help desk. It exists to show the owner can 
 
 ## Positioning
 
-A help desk where AI triages every Ticket and drafts grounded replies, but a human always decides. AI fields are labelled and overridable, drafts are never auto-sent, and it all runs on a free-tier stack.
+A help desk where AI triages every Ticket and drafts grounded replies, but a human always decides. AI fields are labelled and overridable, drafts are sent by an Agent (an optional AI Assistant answers only from Public Articles, under strict gates), and it all runs on a free-tier stack.
 
 The owner is positioned for full-stack .NET + TypeScript roles with applied-AI depth (all three weighted, none dropped).
 
