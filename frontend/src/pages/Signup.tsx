@@ -37,7 +37,7 @@ export default function Signup() {
 
   return (
     <AuthCard title="Create a Customer account">
-      <Alert>
+      <Alert className="border-2 border-ink font-medium">
         <AlertDescription>
           This is a public demo. Staff, including the shared demo logins, can
           read your Tickets. Don't enter personal information.

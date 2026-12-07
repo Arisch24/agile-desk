@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { errorMessages } from "@/auth";
+import { FormErrors } from "@/components/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,20 +15,26 @@ export default function NewTicket() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setPending(true);
+    setErrors([]);
     const { data, error, response } = await api.POST("/api/tickets", {
       body: { subject, message },
     });
     // A bodyless failure leaves `error` undefined, so check the status. The form keeps what was typed.
-    if (!response.ok || !data) return setErrors(errorMessages(error));
+    if (!response.ok || !data) {
+      setPending(false);
+      return setErrors(errorMessages(error));
+    }
     await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     navigate(`/tickets/${data.id}`);
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
+    <form onSubmit={submit} className="flex flex-col gap-3 border bg-card p-4">
       <h1 className="text-xl font-semibold">New Ticket</h1>
       <Label htmlFor="subject">Subject</Label>
       <Input
@@ -46,13 +53,9 @@ export default function NewTicket() {
         rows={8}
         required
       />
-      {errors.map((m) => (
-        <p key={m} role="alert" className="text-sm text-red-600">
-          {m}
-        </p>
-      ))}
-      <Button type="submit" className="self-start">
-        Raise Ticket
+      <FormErrors errors={errors} />
+      <Button type="submit" className="self-start" disabled={pending}>
+        {pending ? "Raising…" : "Raise Ticket"}
       </Button>
     </form>
   );

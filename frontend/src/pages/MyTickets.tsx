@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
+import { Serial } from "@/components/Serial";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { timeAgo } from "@/time";
 
 export default function MyTickets() {
@@ -24,28 +25,35 @@ export default function MyTickets() {
           New Ticket
         </Button>
       </div>
-      {tickets.isPending && <p>Loading…</p>}
+      {tickets.isPending && <Skeleton className="h-16 w-full" />}
       {tickets.isError && <p role="alert">Could not load Tickets.</p>}
       {tickets.data?.length === 0 && (
-        <p className="text-neutral-500">No Tickets yet.</p>
+        <div className="border border-dashed p-6 text-center">
+          <p className="font-medium">No Tickets yet.</p>
+          <p className="text-sm text-muted-foreground">
+            Raise one with New Ticket and follow the replies here.
+          </p>
+        </div>
       )}
-      {tickets.data?.map((t) => (
-        <Link key={t.id} to={`/tickets/${t.id}`}>
-          <Card>
-            <CardContent className="flex items-center justify-between gap-3">
-              <div>
-                <p className="font-medium">
-                  #{t.id} {t.subject}
-                </p>
-                <p className="text-sm text-neutral-500">
+      <ul className="flex flex-col gap-2">
+        {tickets.data?.map((t) => (
+          <li key={t.id}>
+            <Link
+              to={`/tickets/${t.id}`}
+              className="grid items-center gap-x-4 gap-y-1 border bg-card p-3 outline-offset-2 transition-[translate,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[4rem_1fr_auto]"
+            >
+              <Serial id={t.id} />
+              <div className="min-w-0">
+                <p className="truncate font-medium">{t.subject}</p>
+                <p className="text-sm text-muted-foreground tabular-nums">
                   Updated {timeAgo(t.updatedAt)}
                 </p>
               </div>
               <StatusBadge status={t.status} />
-            </CardContent>
-          </Card>
-        </Link>
-      ))}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
