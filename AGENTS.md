@@ -46,7 +46,7 @@ AI support help desk, portfolio project. Monorepo, shipped as **one Docker image
 
 - AI triage runs in a background worker (`BackgroundService` + `Channel<T>`), never on the request path. If the LLM fails or times out, the ticket is still saved with triage marked pending — never lose a ticket to an AI error.
 - AI endpoints are rate-limited (built-in rate limiter) with a per-user daily cap, to protect the free LLM quota on the public demo.
-- Knowledge Base content and Suggested Replies never appear in Customer responses. Drafts are written in the background on each Customer Message, stored per Ticket for staff (ADR 0002), and never sent without an Agent. Internal Notes never enter a prompt.
+- Suggested Replies, Ticket Summaries and Internal Articles never appear in Customer responses. Drafts are written in the background and stored per Ticket for staff (ADR 0002). Only the AI Assistant may send one without an Agent, and only through every gate in ADR 0003, from Public Articles. Internal Notes never enter a prompt.
 - Secrets: `dotnet user-secrets` locally, env vars in prod; only `.env.example` is committed.
 
 ## MVP scope
@@ -61,7 +61,9 @@ Implementation decisions:
 - Queue default: Open Tickets, Untriaged first, then Priority (Urgent first), then oldest first. Filters: Status, Assignee (Mine / Unassigned / All), Category.
 - Demo: the login page lists public demo accounts, one per Role (Customer, Agent, Admin), seeded at startup from `Seed:DemoAccounts` in `appsettings.json` (`GET /api/auth/demo-accounts`). Visitors can also self-signup as Customers. The real Admin is a separate account whose credentials come from secrets, never seeded publicly. A nightly reseed job resets demo data and re-creates the accounts. Demo accounts carry `IsDemo`. All staff, demo included, see every Ticket (single organization; no demo/real split), so the signup page must warn visitors not to enter personal info (added in #6). `Demo:Enabled` (on in `appsettings.json`) gates seeding and the public list. Caveat for #11: the public demo Admin must not be able to touch the real Admin or non-demo accounts.
 
-Deferred: self-service bot, re-Triage on later Messages, Customer history as Triage context, email notifications, attachments, SLAs, multi-tenancy (ADR 0001).
+Also in: AI Assistant replies to Customers (ADR 0003): switch in Settings (real Admin; `Bot:Enabled` is the default, off), `Bot:MaxRepliesPerTicket` (2), `Bot:MaxDistance` (unset; calibrate against real Gemini).
+
+Deferred: re-Triage on later Messages, Customer history as Triage context, email notifications, attachments, SLAs, multi-tenancy (ADR 0001).
 
 ## Agent skills
 

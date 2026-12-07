@@ -21,6 +21,10 @@ public record SetLlmKeyRequest([Required] string ApiKey);
 
 public record LlmKeyTestResponse(bool Ok, string? Error);
 
+public record BotSettingsResponse(bool Enabled, bool CanChange);
+
+public record SetBotRequest(bool Enabled);
+
 public static class SettingsEndpoints
 {
     public const int MaxKeyChars = 200;
@@ -28,6 +32,23 @@ public static class SettingsEndpoints
 
     public static void MapSettings(this RouteGroupBuilder api)
     {
+        // Every Admin may see whether the AI Assistant answers Customers; only a real one may switch it,
+        // so a visitor on the demo Admin can't turn it off (or on) for everyone.
+        var bot = api.MapGroup("/admin/settings/bot").RequireAuthorization(Policies.Admin);
+        bot.MapGet("/", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, IConfiguration config, CancellationToken ct) =>
+            new BotSettingsResponse(await Assistant.Enabled(db, config, ct), !(await users.GetUserAsync(principal))!.IsDemo))
+            .Produces<BotSettingsResponse>();
+        bot.MapPut("/", async (SetBotRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, CancellationToken ct) =>
+        {
+            var row = await db.AppSettings.FindAsync([Assistant.SettingKey], ct);
+            if (row is null) db.AppSettings.Add(row = new AppSetting { Key = Assistant.SettingKey });
+            row.Value = req.Enabled.ToString();
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+            row.UpdatedById = users.GetUserId(principal);
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new BotSettingsResponse(req.Enabled, true));
+        }).AddEndpointFilter(RealAdmin).Produces<BotSettingsResponse>().ProducesProblem(StatusCodes.Status403Forbidden);
+
         // Real Admins only: the public demo Admin must never see or change the shared key.
         var g = api.MapGroup("/admin/settings/llm").RequireAuthorization(Policies.Admin).AddEndpointFilter(RealAdmin);
 

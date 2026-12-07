@@ -153,7 +153,9 @@ export function AgentComposer({
                 </>
               ) : (
                 <p className="text-sm">
-                  No draft: {draft.reason ?? "no matching Articles."}
+                  {draft.status === "Sent"
+                    ? "The AI assistant answered the Customer."
+                    : `No draft: ${draft.reason ?? "no matching Articles."}`}
                 </p>
               )}
             </section>

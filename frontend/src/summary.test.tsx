@@ -8,6 +8,7 @@ const reply = (id: number) => ({
   id,
   authorDisplayName: "Pat",
   authorIsCustomer: true,
+  authorIsAssistant: false,
   kind: "Reply" as const,
   body: "x",
   createdAt: "2026-12-07T00:00:00Z",

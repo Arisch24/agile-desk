@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.Property(x => x.CategorySource).HasConversion<string>().HasMaxLength(10);
             t.Property(x => x.PrioritySource).HasConversion<string>().HasMaxLength(10);
             t.Property(x => x.SentimentSource).HasConversion<string>().HasMaxLength(10);
+            t.Property(x => x.AssistantStoppedReason).HasConversion<string>().HasMaxLength(30);
             t.Property(x => x.TriageRationale).HasMaxLength(Triaging.MaxRationale);
             t.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             t.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeId).OnDelete(DeleteBehavior.Restrict);

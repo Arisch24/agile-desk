@@ -315,6 +315,47 @@
         }
       }
     },
+    "/api/tickets/{id}/human": {
+      "post": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tickets/{id}/resolve": {
       "post": {
         "tags": [
@@ -1212,6 +1253,62 @@
         }
       }
     },
+    "/api/admin/settings/bot": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/settings/llm": {
       "get": {
         "tags": [
@@ -1384,7 +1481,8 @@
           "authorIsCustomer",
           "kind",
           "body",
-          "createdAt"
+          "createdAt",
+          "authorIsAssistant"
         ],
         "type": "object",
         "properties": {
@@ -1411,6 +1509,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorIsAssistant": {
+            "type": "boolean"
           }
         }
       },
@@ -1499,6 +1600,16 @@
                 "$ref": "#/components/schemas/DraftDto"
               }
             ]
+          },
+          "assistantStoppedReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantStop"
+              }
+            ]
           }
         }
       },
@@ -1557,6 +1668,32 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AssistantStop": {
+        "enum": [
+          "AgentReplied",
+          "Assigned",
+          "CustomerAskedForHuman",
+          "NotAnswerable",
+          "ReplyLimit",
+          "Escalated",
+          null
+        ]
+      },
+      "BotSettingsResponse": {
+        "required": [
+          "enabled",
+          "canChange"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "canChange": {
+            "type": "boolean"
           }
         }
       },
@@ -1686,7 +1823,8 @@
           "Ready",
           "NoMatch",
           "Skipped",
-          "Failed"
+          "Failed",
+          "Sent"
         ]
       },
       "HealthResponse": {
@@ -2005,7 +2143,8 @@
           "authorDisplayName",
           "authorIsCustomer",
           "body",
-          "createdAt"
+          "createdAt",
+          "authorIsAssistant"
         ],
         "type": "object",
         "properties": {
@@ -2029,6 +2168,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorIsAssistant": {
+            "type": "boolean"
           }
         }
       },
@@ -2103,6 +2245,17 @@
           },
           "displayName": {
             "type": "string"
+          }
+        }
+      },
+      "SetBotRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -2212,7 +2365,8 @@
           "status",
           "createdAt",
           "assigneeDisplayName",
-          "messages"
+          "messages",
+          "canAskForHuman"
         ],
         "type": "object",
         "properties": {
@@ -2245,6 +2399,9 @@
             "items": {
               "$ref": "#/components/schemas/MessageDto"
             }
+          },
+          "canAskForHuman": {
+            "type": "boolean"
           }
         }
       },

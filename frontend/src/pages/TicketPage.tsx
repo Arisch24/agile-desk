@@ -82,6 +82,35 @@ function CustomerComposer({
   );
 }
 
+function TalkToAPerson({ ticketId }: { ticketId: number }) {
+  const queryClient = useQueryClient();
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
+
+  async function ask() {
+    setPending(true);
+    setErrors([]);
+    const { error, response } = await api.POST("/api/tickets/{id}/human", {
+      params: { path: { id: ticketId } },
+    });
+    setPending(false);
+    if (!response.ok) return setErrors(errorMessages(error));
+    await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-sm text-muted-foreground">
+        An AI assistant answered. Not what you needed?
+      </p>
+      <Button variant="outline" disabled={pending} onClick={ask}>
+        Talk to a person
+      </Button>
+      <FormErrors errors={errors} />
+    </div>
+  );
+}
+
 export default function TicketPage() {
   const { id } = useParams();
   const ticket = useQuery({
@@ -127,13 +156,21 @@ export default function TicketPage() {
           <CardContent>
             <p className="text-sm text-neutral-500">
               {m.authorDisplayName}
-              {m.authorIsCustomer ? "" : " (support)"} · {timeAgo(m.createdAt)}
+              {m.authorIsCustomer
+                ? ""
+                : m.authorIsAssistant
+                  ? " (AI assistant, AI-written)"
+                  : " (support)"}{" "}
+              · {timeAgo(m.createdAt)}
             </p>
             {/* Plain text only, never HTML. */}
             <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
           </CardContent>
         </Card>
       ))}
+      {ticket.data.canAskForHuman && (
+        <TalkToAPerson ticketId={Number(ticket.data.id)} />
+      )}
       <CustomerComposer
         ticketId={Number(ticket.data.id)}
         resolved={ticket.data.status === "Resolved"}

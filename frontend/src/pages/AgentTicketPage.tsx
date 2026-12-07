@@ -11,6 +11,15 @@ import { timeAgo } from "@/time";
 
 type Detail = components["schemas"]["AgentTicketDetail"];
 
+const handover: Record<string, string> = {
+  AgentReplied: "an Agent replied",
+  Assigned: "the Ticket was assigned",
+  CustomerAskedForHuman: "the Customer asked for a person",
+  NotAnswerable: "no confident answer in the Public Articles",
+  ReplyLimit: "it reached its reply limit",
+  Escalated: "the Ticket is urgent or the Customer is unhappy",
+};
+
 // Staff only: the Customer API never returns it.
 export function TicketSummary({
   draft,
@@ -88,6 +97,11 @@ export default function AgentTicketPage() {
       </p>
       <AssigneePicker ticketId={Number(t.id)} assignee={t.assignee ?? null} />
       <TriagePanel ticketId={Number(t.id)} triage={t.triage} />
+      {t.assistantStoppedReason && (
+        <p className="text-sm text-muted-foreground">
+          AI handed over: {handover[t.assistantStoppedReason]}.
+        </p>
+      )}
       {t.draft?.summary && (
         <TicketSummary draft={t.draft} messages={t.messages} />
       )}
@@ -105,7 +119,11 @@ export default function AgentTicketPage() {
           <CardContent>
             <p className="text-sm text-neutral-500">
               {m.authorDisplayName}
-              {m.authorIsCustomer ? " (Customer)" : " (Agent)"}
+              {m.authorIsCustomer
+                ? " (Customer)"
+                : m.authorIsAssistant
+                  ? " (AI assistant, AI-written)"
+                  : " (Agent)"}
               {m.kind === "InternalNote" && (
                 <strong className="ml-2 font-medium">Internal</strong>
               )}{" "}

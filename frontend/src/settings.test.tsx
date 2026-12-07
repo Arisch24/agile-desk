@@ -8,6 +8,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const bot = (canChange: boolean) => () =>
+  Response.json({ enabled: false, canChange });
+
 const state = (source: string, last4: string | null) => ({
   source,
   last4,
@@ -18,6 +21,7 @@ const state = (source: string, last4: string | null) => ({
 
 test("saving a key shows its last 4 and never echoes the key", async () => {
   stubApi({
+    "GET /api/admin/settings/bot": bot(true),
     "GET /api/admin/settings/llm": () =>
       Response.json(state("Environment", "e1v0")),
     "PUT /api/admin/settings/llm": () =>
@@ -41,6 +45,7 @@ test("saving a key shows its last 4 and never echoes the key", async () => {
 
 test("a key the provider rejects shows the reason and saves nothing", async () => {
   stubApi({
+    "GET /api/admin/settings/bot": bot(true),
     "GET /api/admin/settings/llm": () => Response.json(state("None", null)),
     "PUT /api/admin/settings/llm": () =>
       Response.json(
@@ -58,4 +63,15 @@ test("a key the provider rejects shows the reason and saves nothing", async () =
 
   expect(await screen.findByText(/provider rejected the key/)).toBeTruthy();
   expect(screen.getByText("Not set")).toBeTruthy();
+});
+
+test("the demo Admin sees the assistant switch read-only and no key settings", async () => {
+  stubApi({ "GET /api/admin/settings/bot": bot(false) });
+  renderAt(<Settings />);
+
+  const box = await screen.findByRole("checkbox", {
+    name: "Answer Customers automatically",
+  });
+  expect((box as HTMLInputElement).disabled).toBe(true);
+  expect(screen.queryByLabelText("New API key")).toBeNull();
 });

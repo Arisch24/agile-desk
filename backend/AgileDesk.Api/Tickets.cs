@@ -33,6 +33,7 @@ public class Ticket
     public string? TriageRationale { get; set; } // The AI's, kept even after an Agent overrides a field.
     public int TriageAttempts { get; set; }
     public int AssistRuns { get; set; } // automatic drafts spent on this Ticket
+    public AssistantStop? AssistantStoppedReason { get; set; }
 
     // Only a real change marks the field as set by an Agent. The AI's rationale is kept as written.
     public void OverrideTriage(TicketCategory? category, TicketPriority? priority, TicketSentiment? sentiment)
@@ -64,6 +65,14 @@ public class Ticket
         Status = message.AuthorId == CustomerId ? TicketStatus.Open
             : resolve ? TicketStatus.Resolved
             : TicketStatus.Pending;
+    }
+
+    // "Talk to a person": back to the Queue and the Assistant stays out.
+    public void AskForHuman(DateTimeOffset now)
+    {
+        AssistantStoppedReason ??= AssistantStop.CustomerAskedForHuman;
+        Status = TicketStatus.Open;
+        UpdatedAt = now;
     }
 
     public void Resolve(DateTimeOffset now)
