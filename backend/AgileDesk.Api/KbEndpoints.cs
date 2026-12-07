@@ -8,13 +8,16 @@ using Pgvector.EntityFrameworkCore;
 
 namespace AgileDesk.Api;
 
-public record CreateKbArticleRequest([Required, StringLength(200)] string Title, [Required] string Body);
+public record CreateKbArticleRequest(
+    [Required, StringLength(200)] string Title, [Required] string Body, KbAudience Audience = KbAudience.Internal);
+
+public record SetKbAudienceRequest(KbAudience Audience);
 
 public record KbArticleRow(
-    int Id, string Title, KbStatus Status, string? Error, int Chunks, bool IsDemo, bool CanDelete, DateTimeOffset CreatedAt);
+    int Id, string Title, KbStatus Status, string? Error, int Chunks, bool IsDemo, bool CanDelete, DateTimeOffset CreatedAt, KbAudience Audience);
 
 public record KbArticleDetail(
-    int Id, string Title, KbStatus Status, string? Error, int Chunks, bool IsDemo, bool CanDelete, DateTimeOffset CreatedAt, string Body);
+    int Id, string Title, KbStatus Status, string? Error, int Chunks, bool IsDemo, bool CanDelete, DateTimeOffset CreatedAt, string Body, KbAudience Audience);
 
 public static class KbEndpoints
 {
@@ -28,7 +31,7 @@ public static class KbEndpoints
             var demoCaller = (await users.GetUserAsync(principal))!.IsDemo;
             return await db.KbArticles.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
                 .Select(a => new KbArticleRow(a.Id, a.Title, a.Status, a.Error, a.Chunks.Count, a.IsDemo,
-                    !demoCaller || (a.IsDemo && a.CreatedById != null), a.CreatedAt))
+                    !demoCaller || (a.IsDemo && a.CreatedById != null), a.CreatedAt, a.Audience))
                 .ToListAsync();
         }).Produces<List<KbArticleRow>>();
 
@@ -37,7 +40,7 @@ public static class KbEndpoints
             var demoCaller = (await users.GetUserAsync(principal))!.IsDemo;
             var a = await db.KbArticles.Where(x => x.Id == id)
                 .Select(a => new KbArticleDetail(a.Id, a.Title, a.Status, a.Error, a.Chunks.Count, a.IsDemo,
-                    !demoCaller || (a.IsDemo && a.CreatedById != null), a.CreatedAt, a.Body))
+                    !demoCaller || (a.IsDemo && a.CreatedById != null), a.CreatedAt, a.Body, a.Audience))
                 .FirstOrDefaultAsync();
             return a is null ? Results.Problem(statusCode: StatusCodes.Status404NotFound) : Results.Ok(a);
         }).Produces<KbArticleDetail>().ProducesProblem(StatusCodes.Status404NotFound);
@@ -69,15 +72,31 @@ public static class KbEndpoints
 
             var article = new KbArticle
             {
-                Title = title, Body = body, IsDemo = caller.IsDemo, CreatedById = caller.Id, CreatedAt = now, UpdatedAt = now,
+                Title = title, Body = body, Audience = req.Audience, IsDemo = caller.IsDemo, CreatedById = caller.Id, CreatedAt = now, UpdatedAt = now,
             };
             db.KbArticles.Add(article);
             await db.SaveChangesAsync();
             queue.Enqueue(article.Id);
             return Results.Created($"/api/admin/kb/{article.Id}",
-                new KbArticleRow(article.Id, article.Title, article.Status, null, 0, article.IsDemo, true, article.CreatedAt));
+                new KbArticleRow(article.Id, article.Title, article.Status, null, 0, article.IsDemo, true, article.CreatedAt, article.Audience));
         }).Produces<KbArticleRow>(StatusCodes.Status201Created).ProducesValidationProblem()
           .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // Same rule as delete: a demo Admin may only change demo Articles a visitor created.
+        kb.MapPut("/{id:int}/audience", async (
+            int id, SetKbAudienceRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var article = await db.KbArticles.FindAsync(id);
+            if (article is null) return Results.Problem(statusCode: StatusCodes.Status404NotFound);
+            var caller = (await users.GetUserAsync(principal))!;
+            if (caller.IsDemo && !(article.IsDemo && article.CreatedById is not null))
+                return Results.Problem("You can't change this Article.", statusCode: StatusCodes.Status403Forbidden);
+            article.Audience = req.Audience;
+            article.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status403Forbidden)
+          .ProducesProblem(StatusCodes.Status404NotFound);
 
         // A demo Admin may only delete demo Articles that a visitor created, never real or seeded ones.
         kb.MapDelete("/{id:int}", async (int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
@@ -102,7 +121,7 @@ public static class KbEndpoints
         agent.MapGet("/kb/{id:int}", async (int id, AppDbContext db) =>
         {
             var a = await db.KbArticles.Where(x => x.Id == id)
-                .Select(a => new KbArticleDetail(a.Id, a.Title, a.Status, a.Error, a.Chunks.Count, a.IsDemo, false, a.CreatedAt, a.Body))
+                .Select(a => new KbArticleDetail(a.Id, a.Title, a.Status, a.Error, a.Chunks.Count, a.IsDemo, false, a.CreatedAt, a.Body, a.Audience))
                 .FirstOrDefaultAsync();
             return a is null ? Results.Problem(statusCode: StatusCodes.Status404NotFound) : Results.Ok(a);
         }).Produces<KbArticleDetail>().ProducesProblem(StatusCodes.Status404NotFound);

@@ -1148,6 +1148,60 @@
         }
       }
     },
+    "/api/admin/kb/{id}/audience": {
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetKbAudienceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/settings/llm": {
       "get": {
         "tags": [
@@ -1517,6 +1571,9 @@
           },
           "body": {
             "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
       },
@@ -1624,7 +1681,8 @@
           "isDemo",
           "canDelete",
           "createdAt",
-          "body"
+          "body",
+          "audience"
         ],
         "type": "object",
         "properties": {
@@ -1668,6 +1726,9 @@
           },
           "body": {
             "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
       },
@@ -1680,7 +1741,8 @@
           "chunks",
           "isDemo",
           "canDelete",
-          "createdAt"
+          "createdAt",
+          "audience"
         ],
         "type": "object",
         "properties": {
@@ -1721,8 +1783,17 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
+      },
+      "KbAudience": {
+        "enum": [
+          "Internal",
+          "Public"
+        ]
       },
       "KbSource": {
         "required": [
@@ -1952,6 +2023,17 @@
           },
           "displayName": {
             "type": "string"
+          }
+        }
+      },
+      "SetKbAudienceRequest": {
+        "required": [
+          "audience"
+        ],
+        "type": "object",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
       },

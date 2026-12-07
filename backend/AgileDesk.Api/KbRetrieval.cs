@@ -10,9 +10,10 @@ public static class KbRetrieval
 {
     // Nearest chunks of Ready Articles: TopK, then dropping anything farther than the best hit plus
     // Kb:RelativeMargin (an off-topic Article that merely ranks 2nd), and farther than Kb:MaxDistance if set.
-    public static async Task<List<KbHit>> FindAsync(AppDbContext db, Vector query, IConfiguration config, CancellationToken ct)
+    public static async Task<List<KbHit>> FindAsync(AppDbContext db, Vector query, IConfiguration config, CancellationToken ct, KbAudience? only = null)
     {
-        var chunks = db.KbChunks.Where(c => c.Article.Status == KbStatus.Ready);
+        // `only` narrows to one audience; null means every Article (what Agent drafts use).
+        var chunks = db.KbChunks.Where(c => c.Article.Status == KbStatus.Ready && (only == null || c.Article.Audience == only));
         if (config.GetValue<double?>("Kb:MaxDistance") is { } max)
             chunks = chunks.Where(c => c.Embedding.CosineDistance(query) <= max);
         var hits = await chunks.OrderBy(c => c.Embedding.CosineDistance(query))

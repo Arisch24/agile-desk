@@ -213,7 +213,7 @@ public static class KbSeed
             var now = DateTimeOffset.UtcNow;
             db.KbArticles.Add(new KbArticle
             {
-                Title = title, Body = lines.Length > 1 ? lines[1].Trim() : "", IsDemo = true, CreatedAt = now, UpdatedAt = now,
+                Title = title, Body = lines.Length > 1 ? lines[1].Trim() : "", Audience = KbAudience.Public, IsDemo = true, CreatedAt = now, UpdatedAt = now,
             });
         }
         await db.SaveChangesAsync();
