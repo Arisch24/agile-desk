@@ -133,3 +133,27 @@ test("an AI-set Triage field shows the AI tag, then Agent after it is changed", 
   );
   expect(screen.getByTestId("source-category").textContent).toBe("AI");
 });
+
+test("Status filters show how many Tickets each holds", async () => {
+  const ticket = (id: number, status: string) => ({
+    id,
+    subject: `T${id}`,
+    status,
+    customerDisplayName: "Pat",
+    assigneeDisplayName: null,
+    createdAt: new Date().toISOString(),
+    triage: {},
+  });
+  stubApi({
+    "GET /api/agent/tickets": () =>
+      Response.json([ticket(1, "Open"), ticket(42, "Open")]),
+  });
+  renderAt(<Queue />, "/queue");
+
+  expect(await screen.findByText("#0042")).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Open" }).textContent).toBe(
+      "Open2"
+    )
+  );
+});
