@@ -4,7 +4,7 @@ using Pgvector.EntityFrameworkCore;
 
 namespace AgileDesk.Api;
 
-public record KbHit(int ArticleId, string Title, string Text, double Distance);
+public record KbHit(int ArticleId, string Title, string Text, double Distance, int Section);
 
 public static class KbRetrieval
 {
@@ -21,7 +21,7 @@ public static class KbRetrieval
             chunks = chunks.Where(c => c.Embedding.CosineDistance(query) <= max);
         var hits = await chunks.OrderBy(c => c.Embedding.CosineDistance(query))
             .Take(config.GetValue("Kb:TopK", 4))
-            .Select(c => new KbHit(c.ArticleId, c.Article.Title, c.Text, c.Embedding.CosineDistance(query)))
+            .Select(c => new KbHit(c.ArticleId, c.Article.Title, c.Text, c.Embedding.CosineDistance(query), c.Ordinal))
             .ToListAsync(ct);
         if (hits.Count == 0) return hits;
         var limit = hits[0].Distance + config.GetValue("Kb:RelativeMargin", 0.08);
