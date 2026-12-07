@@ -33,7 +33,8 @@ test("My Tickets lists Tickets with their Status", async () => {
       ]),
   });
   renderAt(<MyTickets />);
-  expect(await screen.findByText(/#7 Printer on fire/)).toBeTruthy();
+  expect(await screen.findByText("Printer on fire")).toBeTruthy();
+  expect(screen.getByText("#0007")).toBeTruthy();
   expect(screen.getByText("Open")).toBeTruthy();
 });
 

@@ -25,6 +25,8 @@ builder.Services.AddSingleton<KbQueue>();
 builder.Services.AddHostedService<KbWorker>();
 builder.Services.AddSingleton<TriageQueue>();
 builder.Services.AddHostedService<TriageWorker>();
+builder.Services.AddSingleton<AssistQueue>();
+builder.Services.AddHostedService<AssistWorker>();
 
 builder.Services.AddDataProtection().SetApplicationName("AgileDesk").PersistKeysToDbContext<AppDbContext>();
 builder.Services
@@ -119,6 +121,7 @@ api.MapTickets();
 api.MapAgent();
 api.MapAdmin();
 api.MapKb();
+api.MapSettings();
 app.MapHub<TicketHub>("/hubs/tickets");
 api.MapGet("/health", async (HealthCheckService health, CancellationToken ct) =>
 {

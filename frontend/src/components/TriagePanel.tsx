@@ -65,12 +65,15 @@ export function TriagePanel({
             const source = triage[`${key}Source` as keyof Triage];
             return (
               <div key={key} className="contents">
-                <label htmlFor={`triage-${key}`} className="text-neutral-500">
+                <label
+                  htmlFor={`triage-${key}`}
+                  className="text-muted-foreground"
+                >
                   {label}
                 </label>
                 <select
                   id={`triage-${key}`}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2"
+                  className="h-8 min-w-0 border border-input bg-card px-2"
                   value={triage[key] ?? ""}
                   onChange={(e) => change(key, e.target.value)}
                 >
@@ -82,7 +85,7 @@ export function TriagePanel({
                   ))}
                 </select>
                 <span
-                  className="text-xs text-neutral-500"
+                  className="text-xs text-muted-foreground"
                   data-testid={`source-${key}`}
                 >
                   {source ?? ""}
@@ -93,7 +96,9 @@ export function TriagePanel({
         </div>
         <FormErrors errors={errors} />
         {triage.rationale && (
-          <p className="text-neutral-500">AI rationale: {triage.rationale}</p>
+          <p className="text-muted-foreground">
+            AI rationale: {triage.rationale}
+          </p>
         )}
       </CardContent>
     </Card>

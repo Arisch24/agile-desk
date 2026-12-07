@@ -213,7 +213,7 @@ public static class KbSeed
             var now = DateTimeOffset.UtcNow;
             db.KbArticles.Add(new KbArticle
             {
-                Title = title, Body = lines.Length > 1 ? lines[1].Trim() : "", IsDemo = true, CreatedAt = now, UpdatedAt = now,
+                Title = title, Body = lines.Length > 1 ? lines[1].Trim() : "", Audience = KbAudience.Public, IsDemo = true, CreatedAt = now, UpdatedAt = now,
             });
         }
         await db.SaveChangesAsync();
@@ -224,6 +224,8 @@ public record KbSource(int ArticleId, string Title);
 
 public record SuggestReplyResponse(string? Draft, List<KbSource> Sources);
 
+public record Suggestion(string Draft, List<int> Cited, string? Summary, bool Answerable, bool WantsHuman);
+
 public static class Suggesting
 {
     // The system prompt's first line; test fakes key on it to tell a suggestion from a Triage call.
@@ -231,6 +233,23 @@ public static class Suggesting
     public const int MaxDraft = 5000;
     public const int MaxQuery = 2000;
     public const int MaxConversation = 6000;
+    public const int MaxSummary = 600;
+
+    // Added when the draft may be sent to the Customer without an Agent reading it first.
+    private const string CustomerRule = """
+
+        This draft may be sent to the Customer directly. Answer only from the <article> blocks, never promise refunds,
+        dates or outcomes they don't state, and never mention internal processes.
+        Also add to the JSON object: "answerable": true only if the articles fully answer the Customer, otherwise false;
+        "wantsHuman": true if the Customer asks for a person or is unhappy with automated answers.
+        """;
+
+    // Added only for long threads; below that the first Message is the summary. Same call, no extra cost.
+    private const string SummaryRule = """
+
+        Also add "summary" to the JSON object: a plain-text recap for the support staff, at most 600 characters,
+        using only facts from the <ticket> thread (what the Customer wants, what was tried, what is still open).
+        """;
 
     private const string System = SystemMarker + """
 
@@ -244,7 +263,7 @@ public static class Suggesting
 
     // Anything but a JSON object with a non-empty draft is a failed attempt (null).
     // Cite numbers outside 1..articleCount are ignored.
-    public static (string Draft, List<int> Cited)? Parse(string? text, int articleCount)
+    public static Suggestion? Parse(string? text, int articleCount)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         text = text.Trim();
@@ -264,12 +283,17 @@ public static class Suggesting
                     if (n.ValueKind == global::System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var i)
                         && i >= 1 && i <= articleCount && !cited.Contains(i))
                         cited.Add(i);
-            return (draft, cited);
+            var summary = root.TryGetProperty("summary", out var s) && s.ValueKind == global::System.Text.Json.JsonValueKind.String
+                ? s.GetString()?.Trim() : null;
+            if (summary?.Length > MaxSummary) summary = summary[..MaxSummary];
+            bool Flag(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == global::System.Text.Json.JsonValueKind.True;
+            return new Suggestion(draft, cited, string.IsNullOrEmpty(summary) ? null : summary, Flag("answerable"), Flag("wantsHuman"));
         }
         catch (global::System.Text.Json.JsonException) { return null; }
     }
 
-    public static List<ChatMessage> Prompt(string subject, IEnumerable<(bool FromCustomer, string Body)> conversation, IEnumerable<(string Title, string Text)> chunks)
+    public static List<ChatMessage> Prompt(string subject, IEnumerable<(bool FromCustomer, string Body)> conversation, IEnumerable<(string Title, string Text)> chunks,
+        bool summarize = false, bool forCustomer = false)
     {
         var sb = new StringBuilder();
         var n = 0;
@@ -281,6 +305,7 @@ public static class Suggesting
         for (var i = lines.Count - 1; i >= 0 && thread.Length + lines[i].Length < MaxConversation; i--)
             thread.Insert(0, lines[i] + "\n\n");
         sb.Append($"<ticket>\nSubject: {Prompting.Escape(subject)}\n\n{thread.ToString().TrimEnd()}\n</ticket>");
-        return [new(ChatRole.System, System), new(ChatRole.User, sb.ToString())];
+        var system = System + (forCustomer ? CustomerRule : "") + (summarize ? SummaryRule : "");
+        return [new(ChatRole.System, system), new(ChatRole.User, sb.ToString())];
     }
 }

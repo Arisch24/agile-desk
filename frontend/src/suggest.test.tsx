@@ -81,3 +81,51 @@ test("a 429 shows the server's message", async () => {
     "limit of 20"
   );
 });
+
+test("a stored draft is shown and only fills the box on Use draft", async () => {
+  const sent = vi.fn(() => Response.json({}));
+  stubApi({ "POST /api/agent/tickets/5/messages": sent });
+  renderAt(
+    <AgentComposer
+      ticketId={5}
+      latestCustomerMessageId={9}
+      draft={{
+        status: "Ready",
+        body: "Stored draft text",
+        sources: [{ articleId: 3, title: "Refunds" }],
+        reason: null,
+        forMessageId: 9,
+        createdAt: "2026-12-07T00:00:00Z",
+      }}
+    />
+  );
+  const box = screen.getByLabelText("Reply") as HTMLTextAreaElement;
+  expect(box.value).toBe("");
+
+  fireEvent.click(screen.getByRole("button", { name: "Use draft" }));
+
+  expect(box.value).toBe("Stored draft text");
+  expect(screen.queryByText(/earlier message/)).toBeNull();
+  expect(sent).not.toHaveBeenCalled();
+});
+
+test("a skipped draft says why", () => {
+  stubApi({});
+  renderAt(
+    <AgentComposer
+      ticketId={5}
+      draft={{
+        status: "Skipped",
+        body: null,
+        sources: [],
+        reason: "Today's AI budget is used up.",
+        forMessageId: 9,
+        createdAt: "2026-12-07T00:00:00Z",
+      }}
+    />
+  );
+
+  expect(
+    screen.getByText("No draft: Today's AI budget is used up.")
+  ).toBeTruthy();
+});

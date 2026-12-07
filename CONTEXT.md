@@ -81,13 +81,26 @@ _Avoid_: Unclassified, pending triage
 ### Knowledge Base
 
 **Article**:
-A Knowledge Base entry (title and body) written by an Admin, or seeded by the app for the demo. Seen by staff only, never by Customers.
+A Knowledge Base entry (title and body) written by an Admin, or seeded by the app for the demo. Seen by staff only, never by Customers. Internal Articles ground only staff drafts; Public Articles may also ground AI answers to Customers.
 _Avoid_: Doc, page, FAQ
+
+**Internal Article**:
+An Article for staff and their drafts only. The default.
+
+**Public Article**:
+An Article an Admin marked as safe to ground AI answers shown to Customers. Customers still never see the Article itself.
 
 **Knowledge Base**:
 All Articles. One shared set for the single organization.
 _Avoid_: Wiki, docs
 
+**AI Assistant**:
+Answers a Customer's Ticket from Public Articles when confident. Any Agent action or the Customer's request hands the Ticket to humans, for good.
+_Avoid_: Bot, chatbot, auto-reply
+
+**Ticket Summary**:
+An AI-written recap of a Ticket's thread for staff taking it over. Never shown to the Customer.
+
 **Suggested Reply**:
-An AI draft of a Reply, written from the most relevant Articles, that an Agent must review and send. Never stored, never sent by itself.
+An AI draft of a Reply, written from the most relevant Articles when a Customer writes, and kept on the Ticket for staff. An Agent reviews and sends it; only the AI Assistant may send one by itself. Sending any Reply discards it.
 _Avoid_: Auto-reply, bot answer

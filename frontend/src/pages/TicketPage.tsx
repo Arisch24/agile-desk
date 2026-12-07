@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { api } from "@/api/client";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
+import { Serial } from "@/components/Serial";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,6 +83,35 @@ function CustomerComposer({
   );
 }
 
+function TalkToAPerson({ ticketId }: { ticketId: number }) {
+  const queryClient = useQueryClient();
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
+
+  async function ask() {
+    setPending(true);
+    setErrors([]);
+    const { error, response } = await api.POST("/api/tickets/{id}/human", {
+      params: { path: { id: ticketId } },
+    });
+    setPending(false);
+    if (!response.ok) return setErrors(errorMessages(error));
+    await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-sm text-muted-foreground">
+        An AI assistant answered. Not what you needed?
+      </p>
+      <Button variant="outline" disabled={pending} onClick={ask}>
+        Talk to a person
+      </Button>
+      <FormErrors errors={errors} />
+    </div>
+  );
+}
+
 export default function TicketPage() {
   const { id } = useParams();
   const ticket = useQuery({
@@ -111,29 +141,40 @@ export default function TicketPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">
-          #{ticket.data.id} {ticket.data.subject}
+      <header className="flex flex-col gap-1 border-b border-ink pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <Serial id={ticket.data.id} />
+          <StatusBadge status={ticket.data.status} />
+        </div>
+        <h1 className="text-xl font-semibold wrap-anywhere">
+          {ticket.data.subject}
         </h1>
-        <StatusBadge status={ticket.data.status} />
-      </div>
+      </header>
       {ticket.data.assigneeDisplayName && (
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-muted-foreground">
           {ticket.data.assigneeDisplayName} is handling this.
         </p>
       )}
       {ticket.data.messages.map((m) => (
         <Card key={m.id}>
           <CardContent>
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-muted-foreground">
               {m.authorDisplayName}
-              {m.authorIsCustomer ? "" : " (support)"} · {timeAgo(m.createdAt)}
+              {m.authorIsCustomer
+                ? ""
+                : m.authorIsAssistant
+                  ? " (AI assistant, AI-written)"
+                  : " (support)"}{" "}
+              · {timeAgo(m.createdAt)}
             </p>
             {/* Plain text only, never HTML. */}
-            <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+            <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{m.body}</p>
           </CardContent>
         </Card>
       ))}
+      {ticket.data.canAskForHuman && (
+        <TalkToAPerson ticketId={Number(ticket.data.id)} />
+      )}
       <CustomerComposer
         ticketId={Number(ticket.data.id)}
         resolved={ticket.data.status === "Resolved"}

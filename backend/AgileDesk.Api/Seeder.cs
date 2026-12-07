@@ -27,6 +27,8 @@ public static class Seeder
             if (!await roles.RoleExistsAsync(role))
                 Check(await roles.CreateAsync(new IdentityRole(role)));
 
+        await Assistant.Seed(users);
+
         var adminEmail = config["Seed:AdminEmail"];
         var adminPassword = config["Seed:AdminPassword"];
         if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))

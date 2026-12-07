@@ -1,48 +1,27 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
-import { api } from "@/api/client";
+import { Link, Navigate } from "react-router";
 import { AuthCard, Field, FormErrors } from "@/components/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { errorMessages, homeFor, useMe } from "@/auth";
+import { homeFor, useMe } from "@/auth";
+import { useDemoAccounts, useSignIn } from "@/useSignIn";
+
+// The three copies of the pad: white for the Customer, carbon for staff, pink for the Admin.
+const stub: Record<string, string> = {
+  Customer: "bg-card",
+  Agent: "bg-carbon",
+  Admin: "bg-copy-pink",
+};
 
 export default function Login() {
   const me = useMe();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<string[]>([]);
-  const [pending, setPending] = useState(false);
-  const demo = useQuery({
-    queryKey: ["demo-accounts"],
-    queryFn: async () => {
-      const { data } = await api.GET("/api/auth/demo-accounts");
-      // Throw on failure so a refetch error keeps the list instead of caching "no accounts".
-      if (!data) throw new Error("Could not load demo accounts");
-      return data;
-    },
-    staleTime: Infinity, // static config
-  });
+  const { signIn, errors, pending: signingIn } = useSignIn();
+  const pending = signingIn !== null;
+  const demo = useDemoAccounts();
 
   if (me.data) return <Navigate to={homeFor(me.data.role)} replace />;
-
-  async function signIn(email: string, password: string) {
-    setPending(true);
-    setErrors([]);
-    const { error, response } = await api.POST("/api/auth/login", {
-      body: { email, password },
-    });
-    // An empty error body (204/429) comes back as error === undefined, so check the status.
-    if (!response.ok) {
-      setErrors(errorMessages(error));
-      setPending(false);
-      return;
-    }
-    await queryClient.invalidateQueries({ queryKey: ["me"] });
-    navigate("/");
-  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -101,20 +80,16 @@ export default function Login() {
                 enter real information.
               </p>
             </div>
-            <ul className="flex flex-col divide-y">
+            <ul className="flex flex-col gap-2">
               {demo.data.map((a) => (
                 <li
                   key={a.role}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+                  className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border border-ink/30 p-3 ${stub[a.role] ?? "bg-card"}`}
                 >
                   <div className="min-w-0 flex-1 basis-44 text-sm">
                     <p className="font-medium">{a.role}</p>
-                    <p className="font-mono text-xs break-all text-muted-foreground">
-                      {a.email}
-                    </p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {a.password}
-                    </p>
+                    <p className="font-mono text-xs break-all">{a.email}</p>
+                    <p className="font-mono text-xs">{a.password}</p>
                   </div>
                   <Button
                     variant="outline"

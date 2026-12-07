@@ -24,6 +24,48 @@ namespace AgileDesk.Api.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AgileDesk.Api.AiUsage", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Day", "Purpose");
+
+                    b.ToTable("AiUsages");
+                });
+
+            modelBuilder.Entity("AgileDesk.Api.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedById")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("AppSettings");
+                });
+
             modelBuilder.Entity("AgileDesk.Api.AppUser", b =>
                 {
                     b.Property<string>("Id")
@@ -49,6 +91,9 @@ namespace AgileDesk.Api.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsAssistant")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDemo")
@@ -106,6 +151,13 @@ namespace AgileDesk.Api.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Internal");
 
                     b.Property<string>("Body")
                         .IsRequired()
@@ -232,22 +284,6 @@ namespace AgileDesk.Api.Migrations
                     b.ToTable("Messages");
                 });
 
-            modelBuilder.Entity("AgileDesk.Api.SuggestionUsage", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly>("Day")
-                        .HasColumnType("date");
-
-                    b.Property<int>("Calls")
-                        .HasColumnType("integer");
-
-                    b.HasKey("UserId", "Day");
-
-                    b.ToTable("SuggestionUsages");
-                });
-
             modelBuilder.Entity("AgileDesk.Api.Ticket", b =>
                 {
                     b.Property<int>("Id")
@@ -258,6 +294,13 @@ namespace AgileDesk.Api.Migrations
 
                     b.Property<string>("AssigneeId")
                         .HasColumnType("text");
+
+                    b.Property<int>("AssistRuns")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AssistantStoppedReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("Category")
                         .HasMaxLength(20)
@@ -319,6 +362,43 @@ namespace AgileDesk.Api.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("Tickets");
+                });
+
+            modelBuilder.Entity("AgileDesk.Api.TicketDraft", b =>
+                {
+                    b.Property<int>("TicketId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ForMessageId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SourcesJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.HasKey("TicketId");
+
+                    b.ToTable("TicketDrafts");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -526,6 +606,15 @@ namespace AgileDesk.Api.Migrations
                     b.Navigation("Assignee");
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("AgileDesk.Api.TicketDraft", b =>
+                {
+                    b.HasOne("AgileDesk.Api.Ticket", null)
+                        .WithOne()
+                        .HasForeignKey("AgileDesk.Api.TicketDraft", "TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

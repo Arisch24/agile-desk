@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { api } from "@/api/client";
+import { AdminHeading } from "@/components/AdminHeading";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
 import { Badge } from "@/components/ui/badge";
@@ -8,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function KnowledgeBase() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const articles = useQuery({
     queryKey: ["admin-kb"],
@@ -40,11 +43,25 @@ export default function KnowledgeBase() {
     e.preventDefault();
     setErrors([]);
     const { error, response } = await api.POST("/api/admin/kb", {
-      body: { title, body },
+      body: { title, body, audience: isPublic ? "Public" : "Internal" },
     });
     if (!response.ok) return setErrors(errorMessages(error));
     setTitle("");
     setBody("");
+    setIsPublic(false);
+    await refresh();
+  }
+
+  async function setAudience(
+    id: number | string,
+    audience: "Public" | "Internal"
+  ) {
+    setErrors([]);
+    const { error, response } = await api.PUT("/api/admin/kb/{id}/audience", {
+      params: { path: { id: Number(id) } },
+      body: { audience },
+    });
+    if (!response.ok) return setErrors(errorMessages(error));
     await refresh();
   }
 
@@ -59,32 +76,49 @@ export default function KnowledgeBase() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Knowledge base</h1>
+      <AdminHeading>Knowledge base</AdminHeading>
       <p className="text-sm text-muted-foreground">
-        Agents get suggested replies drafted from these Articles. Don't upload
-        anything private: staff and the public demo can read them.
+        Agents get suggested replies drafted from these Articles. Internal
+        Articles are for staff only; Public ones may also ground AI answers to
+        Customers. Don't upload anything private: staff and the public demo can
+        read them.
       </p>
       <FormErrors errors={errors} />
-      {articles.isPending && <p>Loading…</p>}
+      {articles.isPending && <Skeleton className="h-16 w-full" />}
       {articles.isError && <p role="alert">Could not load articles.</p>}
       <div className="flex flex-col gap-2">
         {articles.data?.map((a) => (
           <Card key={a.id}>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">{a.title}</p>
+                <p className="font-medium wrap-anywhere">{a.title}</p>
                 {a.error && (
                   <p className="text-sm text-destructive">{a.error}</p>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Badge
-                  variant={a.status === "Failed" ? "outline" : "secondary"}
+                  variant={a.status === "Failed" ? "destructive" : "secondary"}
                 >
                   {a.status === "Ready"
                     ? `Ready (${a.chunks} chunks)`
                     : a.status}
                 </Badge>
+                <Badge variant="outline">{a.audience}</Badge>
+                {a.canDelete && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void setAudience(
+                        a.id,
+                        a.audience === "Public" ? "Internal" : "Public"
+                      )
+                    }
+                  >
+                    {a.audience === "Public" ? "Make internal" : "Make public"}
+                  </Button>
+                )}
                 {a.canDelete && (
                   <Button
                     size="sm"
@@ -132,6 +166,17 @@ export default function KnowledgeBase() {
             onChange={(e) => setBody(e.target.value)}
             required
           />
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            id="public"
+            type="checkbox"
+            checked={isPublic}
+            onChange={(e) => setIsPublic(e.target.checked)}
+          />
+          <Label htmlFor="public">
+            Public: may also ground AI answers to Customers
+          </Label>
         </div>
         <Button type="submit" className="self-start">
           Add Article

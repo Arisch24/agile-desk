@@ -15,7 +15,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
     public DbSet<KbArticle> KbArticles => Set<KbArticle>();
     public DbSet<KbChunk> KbChunks => Set<KbChunk>();
-    public DbSet<SuggestionUsage> SuggestionUsages => Set<SuggestionUsage>();
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<TicketDraft> TicketDrafts => Set<TicketDraft>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -34,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.Property(x => x.CategorySource).HasConversion<string>().HasMaxLength(10);
             t.Property(x => x.PrioritySource).HasConversion<string>().HasMaxLength(10);
             t.Property(x => x.SentimentSource).HasConversion<string>().HasMaxLength(10);
+            t.Property(x => x.AssistantStoppedReason).HasConversion<string>().HasMaxLength(30);
             t.Property(x => x.TriageRationale).HasMaxLength(Triaging.MaxRationale);
             t.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             t.HasOne(x => x.Assignee).WithMany().HasForeignKey(x => x.AssigneeId).OnDelete(DeleteBehavior.Restrict);
@@ -42,11 +45,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             t.HasIndex(x => new { x.Status, x.CreatedAt }); // default Queue query
         });
         builder.Entity<LlmUsage>().HasKey(x => x.Day);
-        builder.Entity<SuggestionUsage>().HasKey(x => new { x.UserId, x.Day });
+        builder.Entity<AppSetting>(a =>
+        {
+            a.HasKey(x => x.Key);
+            a.Property(x => x.Key).HasMaxLength(100);
+            a.Property(x => x.Value).HasMaxLength(2000);
+        });
+        builder.Entity<AiUsage>(u =>
+        {
+            u.HasKey(x => new { x.UserId, x.Day, x.Purpose });
+            u.Property(x => x.Purpose).HasMaxLength(20);
+        });
+        builder.Entity<TicketDraft>(d =>
+        {
+            d.HasKey(x => x.TicketId);
+            d.Property(x => x.TicketId).ValueGeneratedNever();
+            d.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            d.Property(x => x.Body).HasMaxLength(Suggesting.MaxDraft);
+            d.Property(x => x.Reason).HasMaxLength(200);
+            d.Property(x => x.Summary).HasMaxLength(Suggesting.MaxSummary);
+            d.HasOne<Ticket>().WithOne().HasForeignKey<TicketDraft>(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<KbArticle>(a =>
         {
             a.Property(x => x.Title).HasMaxLength(200);
             a.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            a.Property(x => x.Audience).HasConversion<string>().HasMaxLength(10).HasDefaultValue(KbAudience.Internal);
             a.Property(x => x.Error).HasMaxLength(500);
             a.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
             a.HasIndex(x => new { x.CreatedById, x.CreatedAt }); // per-Admin upload cap

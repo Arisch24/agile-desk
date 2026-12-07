@@ -50,6 +50,19 @@ public class QuotaTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_quota_endpoint_counts_what_is_left_today()
+    {
+        var host = With(("Limits:TicketsPerDay", "2"));
+        var c = await NewCustomer(host);
+        (await Raise(c)).EnsureSuccessStatusCode();
+
+        var quota = await c.GetFromJsonAsync<QuotaResponse>("/api/quota");
+
+        Assert.Equal(new QuotaResponse(2, 1), quota);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync("/api/quota")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_shared_demo_Customer_gets_the_higher_cap()
     {
         var host = With(("Limits:TicketsPerDay", "1"), ("Limits:DemoTicketsPerDay", "100000"));
@@ -66,20 +79,22 @@ public class QuotaTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Raising_Tickets_too_fast_is_rate_limited_but_Replies_are_not()
+    public async Task Customer_Tickets_and_Messages_share_one_rate_limit()
     {
-        var host = With(("RateLimit:TicketsPerMinute", "2"));
+        var host = With(("RateLimit:TicketsPerMinute", "3"));
         var c = await NewCustomer(host);
 
         var first = await Raise(c);
         first.EnsureSuccessStatusCode();
         var id = (await first.Content.ReadFromJsonAsync<TicketDetail>())!.Id;
         (await Raise(c)).EnsureSuccessStatusCode();
-        var third = await Raise(c);
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
-        Assert.False(string.IsNullOrEmpty(await Detail(third)));
         (await c.PostAsJsonAsync($"/api/tickets/{id}/messages", new { body = "more" })).EnsureSuccessStatusCode();
+        var fourth = await Raise(c);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, fourth.StatusCode);
+        Assert.False(string.IsNullOrEmpty(await Detail(fourth)));
+        var message = await c.PostAsJsonAsync($"/api/tickets/{id}/messages", new { body = "again" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, message.StatusCode);
     }
 
     [Fact]

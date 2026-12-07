@@ -1,10 +1,15 @@
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Pgvector;
 
 namespace AgileDesk.Api;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum KbStatus { Pending, Ready, Failed }
+
+// Internal: staff only. Public: may also ground AI answers to Customers.
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum KbAudience { Internal, Public }
 
 // A Knowledge Base entry written by an Admin (or seeded by the app: CreatedById null).
 public class KbArticle
@@ -13,6 +18,7 @@ public class KbArticle
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
     public KbStatus Status { get; set; } = KbStatus.Pending;
+    public KbAudience Audience { get; set; } = KbAudience.Internal;
     public string? Error { get; set; }
     public int EmbedAttempts { get; set; }
     public bool IsDemo { get; set; }
@@ -39,10 +45,21 @@ public static class Kb
     public const int MaxEmbedAttempts = 3;
 }
 
-// Suggestions a user asked for per UTC day, for the per-user cap.
-public class SuggestionUsage
+// AI uses per user, UTC day and purpose ("suggest", "assist"). Demo accounts share the user id "demo".
+public class AiUsage
 {
     public string UserId { get; set; } = "";
     public DateOnly Day { get; set; }
+    public string Purpose { get; set; } = "";
     public int Calls { get; set; }
+
+    // Takes one of today's uses in one atomic statement. False at the cap.
+    public static async Task<bool> TryTake(AppDbContext db, string userId, string purpose, int cap, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return cap > 0 && await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "AiUsages" ("UserId", "Day", "Purpose", "Calls") VALUES ({userId}, {today}, {purpose}, 1)
+            ON CONFLICT ("UserId", "Day", "Purpose") DO UPDATE SET "Calls" = "AiUsages"."Calls" + 1 WHERE "AiUsages"."Calls" < {cap}
+            """, ct) > 0;
+    }
 }

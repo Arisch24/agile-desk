@@ -132,6 +132,66 @@
         }
       }
     },
+    "/api/quota": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/staff": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffMember"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tickets": {
       "post": {
         "tags": [
@@ -301,11 +361,21 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/api/tickets/{id}/resolve": {
+    "/api/tickets/{id}/human": {
       "post": {
         "tags": [
           "AgileDesk.Api"
@@ -346,10 +416,22 @@
         }
       }
     },
-    "/api/agent/staff": {
-      "get": {
+    "/api/tickets/{id}/resolve": {
+      "post": {
         "tags": [
           "AgileDesk.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -357,29 +439,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StaffMember"
-                  }
+                  "$ref": "#/components/schemas/TicketDetail"
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/health": {
-      "get": {
-        "tags": [
-          "AgileDesk.Api"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1147,6 +1217,248 @@
           }
         }
       }
+    },
+    "/api/admin/kb/{id}/audience": {
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetKbAudienceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/bot": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/llm": {
+      "get": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLlmKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmSettingsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/llm/test": {
+      "post": {
+        "tags": [
+          "AgileDesk.Api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmKeyTestResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1188,7 +1500,8 @@
           "authorIsCustomer",
           "kind",
           "body",
-          "createdAt"
+          "createdAt",
+          "authorIsAssistant"
         ],
         "type": "object",
         "properties": {
@@ -1215,6 +1528,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorIsAssistant": {
+            "type": "boolean"
           }
         }
       },
@@ -1293,6 +1609,26 @@
             "items": {
               "$ref": "#/components/schemas/AgentMessageDto"
             }
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DraftDto"
+              }
+            ]
+          },
+          "assistantStoppedReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantStop"
+              }
+            ]
           }
         }
       },
@@ -1354,6 +1690,32 @@
           }
         }
       },
+      "AssistantStop": {
+        "enum": [
+          "AgentReplied",
+          "Assigned",
+          "CustomerAskedForHuman",
+          "NotAnswerable",
+          "ReplyLimit",
+          "Escalated",
+          null
+        ]
+      },
+      "BotSettingsResponse": {
+        "required": [
+          "enabled",
+          "canChange"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "canChange": {
+            "type": "boolean"
+          }
+        }
+      },
       "CreateAgentRequest": {
         "required": [
           "email",
@@ -1385,6 +1747,9 @@
           },
           "body": {
             "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
       },
@@ -1419,6 +1784,67 @@
             "type": "string"
           }
         }
+      },
+      "DraftDto": {
+        "required": [
+          "status",
+          "body",
+          "sources",
+          "reason",
+          "forMessageId",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/DraftStatus"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSource"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forMessageId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DraftStatus": {
+        "enum": [
+          "Ready",
+          "NoMatch",
+          "Skipped",
+          "Failed",
+          "Sent"
+        ]
       },
       "HealthResponse": {
         "required": [
@@ -1492,7 +1918,8 @@
           "isDemo",
           "canDelete",
           "createdAt",
-          "body"
+          "body",
+          "audience"
         ],
         "type": "object",
         "properties": {
@@ -1536,6 +1963,9 @@
           },
           "body": {
             "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
       },
@@ -1548,7 +1978,8 @@
           "chunks",
           "isDemo",
           "canDelete",
-          "createdAt"
+          "createdAt",
+          "audience"
         ],
         "type": "object",
         "properties": {
@@ -1589,8 +2020,17 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
           }
         }
+      },
+      "KbAudience": {
+        "enum": [
+          "Internal",
+          "Public"
+        ]
       },
       "KbSource": {
         "required": [
@@ -1618,6 +2058,61 @@
           "Ready",
           "Failed"
         ]
+      },
+      "LlmKeyTestResponse": {
+        "required": [
+          "ok",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LlmSettingsResponse": {
+        "required": [
+          "source",
+          "last4",
+          "model",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "last4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "LoginRequest": {
         "required": [
@@ -1654,6 +2149,10 @@
           },
           "role": {
             "type": "string"
+          },
+          "isDemo": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1663,7 +2162,8 @@
           "authorDisplayName",
           "authorIsCustomer",
           "body",
-          "createdAt"
+          "createdAt",
+          "authorIsAssistant"
         ],
         "type": "object",
         "properties": {
@@ -1687,6 +2187,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "authorIsAssistant": {
+            "type": "boolean"
           }
         }
       },
@@ -1745,6 +2248,31 @@
           }
         }
       },
+      "QuotaResponse": {
+        "required": [
+          "limit",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remaining": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "RegisterRequest": {
         "required": [
           "email",
@@ -1760,6 +2288,39 @@
             "type": "string"
           },
           "displayName": {
+            "type": "string"
+          }
+        }
+      },
+      "SetBotRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetKbAudienceRequest": {
+        "required": [
+          "audience"
+        ],
+        "type": "object",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/KbAudience"
+          }
+        }
+      },
+      "SetLlmKeyRequest": {
+        "required": [
+          "apiKey"
+        ],
+        "type": "object",
+        "properties": {
+          "apiKey": {
             "type": "string"
           }
         }
@@ -1848,7 +2409,8 @@
           "status",
           "createdAt",
           "assigneeDisplayName",
-          "messages"
+          "messages",
+          "canAskForHuman"
         ],
         "type": "object",
         "properties": {
@@ -1881,6 +2443,9 @@
             "items": {
               "$ref": "#/components/schemas/MessageDto"
             }
+          },
+          "canAskForHuman": {
+            "type": "boolean"
           }
         }
       },

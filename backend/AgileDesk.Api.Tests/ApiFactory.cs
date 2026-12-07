@@ -43,6 +43,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Limits:SuggestionsPerDay", "100000");
         builder.UseSetting("Limits:DemoSuggestionsPerDay", "100000");
         builder.UseSetting("Kb:RetryDelayMs", "0");
+        // Auto-drafts off for the other suites (they script the same fake); AssistTests turns them on.
+        builder.UseSetting("Assist:MaxPerTicket", "0");
         builder.UseSetting("Llm:ApiKey", "test-key");
         builder.ConfigureServices(services =>
         {
@@ -50,7 +52,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<LlmClientBuilder>((key, _) =>
             {
                 BuiltWithKeys.Add(key);
-                return (Llm, Embeddings);
+                return (key.StartsWith("bad") ? new FakeChatClient { Rejecting = true } : Llm, Embeddings);
             });
         });
     }

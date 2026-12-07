@@ -22,7 +22,7 @@ public class ActiveSignInManager(
     : SignInManager<AppUser>(users, ctx, claims, options, log, schemes, confirmation)
 {
     public override async Task<bool> CanSignInAsync(AppUser user) =>
-        user.DeactivatedAt is null && await base.CanSignInAsync(user);
+        user.DeactivatedAt is null && !user.IsAssistant && await base.CanSignInAsync(user);
 }
 
 public static class AdminEndpoints
