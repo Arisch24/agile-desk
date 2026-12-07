@@ -100,7 +100,10 @@ export function AgentComposer({
 
   const note = kind === "InternalNote";
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
+    <form
+      onSubmit={submit}
+      className={`flex flex-col gap-3 ${note ? "bg-carbon p-3" : ""}`}
+    >
       <div className="flex gap-2" role="group" aria-label="Message type">
         {(["Reply", "InternalNote"] as const).map((k) => (
           <Button
@@ -125,14 +128,13 @@ export function AgentComposer({
         maxLength={5000}
         rows={5}
         required
-        className={note ? "bg-amber-50 dark:bg-amber-950/30" : ""}
       />
       {!note && (
         <div className="flex flex-col items-start gap-2">
           {draft && (
             <section
               aria-label="AI draft"
-              className="flex w-full flex-col items-start gap-2 rounded-lg border bg-muted p-3"
+              className="flex w-full flex-col items-start gap-2 bg-carbon p-3"
             >
               {draft.body ? (
                 <>

@@ -42,7 +42,7 @@ export function AssigneePicker({
         <Label htmlFor="assignee">Assignee</Label>
         <select
           id="assignee"
-          className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+          className="h-8 min-w-0 border border-input bg-card px-2 text-sm"
           value={assignee?.id ?? ""}
           onChange={(e) => assign(e.target.value || null)}
         >
