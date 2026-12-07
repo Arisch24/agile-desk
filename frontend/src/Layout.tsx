@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { api } from "./api/client";
-import { useMe } from "./auth";
+import { useMe, type Role } from "./auth";
 import { useLiveUpdates } from "@/live";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -24,11 +24,23 @@ const initials = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join("");
 
+const nav: Record<Role, [to: string, label: string][]> = {
+  Customer: [["/tickets", "My Tickets"]],
+  Agent: [["/queue", "Queue"]],
+  Admin: [
+    ["/queue", "Queue"],
+    ["/kb", "Knowledge base"],
+    ["/staff", "Staff"],
+    ["/settings", "Settings"],
+  ],
+};
+
 export default function Layout() {
   const me = useMe();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  useLiveUpdates(!!me.data);
+  const live = useLiveUpdates(!!me.data);
+  const links = me.data ? nav[me.data.role] : [];
 
   async function logout() {
     await api.POST("/api/auth/logout");
@@ -38,25 +50,54 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex h-14 items-center justify-between border-b px-4 sm:px-6">
+      <header className="flex h-14 items-center gap-6 bg-ink px-4 text-background sm:px-6">
         <Link to="/" className="font-heading font-semibold tracking-tight">
           Agile Desk
         </Link>
+        <nav aria-label="Main" className="hidden gap-1 self-stretch sm:flex">
+          {links.map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className="flex items-center border-b-2 border-transparent px-2 text-sm text-background/80 outline-offset-[-4px] hover:text-background focus-visible:outline-2 focus-visible:outline-background aria-[current=page]:border-carbon aria-[current=page]:text-background"
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         {me.data && (
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">{me.data.role}</Badge>
+          <div className="ml-auto flex items-center gap-3">
+            {live && (
+              <span role="status" className="text-xs text-background/80">
+                {live === "connected"
+                  ? "Live"
+                  : live === "reconnecting"
+                    ? "Reconnecting…"
+                    : "Offline"}
+              </span>
+            )}
+            <Badge
+              variant="outline"
+              className={
+                me.data.role === "Admin"
+                  ? "border-copy-pink bg-copy-pink text-ink"
+                  : "border-background/60 text-background"
+              }
+            >
+              {me.data.role}
+            </Badge>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
                   <Button
                     variant="ghost"
-                    className="gap-2 px-2"
+                    className="gap-2 px-2 text-background hover:bg-background/10 hover:text-background aria-expanded:bg-background/10 aria-expanded:text-background"
                     aria-label="Account menu"
                   />
                 }
               >
                 <Avatar size="sm">
-                  <AvatarFallback>
+                  <AvatarFallback className="text-ink">
                     {initials(me.data.displayName)}
                   </AvatarFallback>
                 </Avatar>
@@ -75,26 +116,20 @@ export default function Layout() {
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                {me.data.role === "Admin" && (
-                  <>
-                    <DropdownMenuItem render={<Link to="/staff" />}>
-                      Staff
+                <div className="sm:hidden">
+                  {links.map(([to, label]) => (
+                    <DropdownMenuItem key={to} render={<Link to={to} />}>
+                      {label}
                     </DropdownMenuItem>
-                    <DropdownMenuItem render={<Link to="/kb" />}>
-                      Knowledge base
-                    </DropdownMenuItem>
-                    <DropdownMenuItem render={<Link to="/settings" />}>
-                      Settings
-                    </DropdownMenuItem>
-                  </>
-                )}
+                  ))}
+                </div>
                 <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         )}
       </header>
-      <main className="mx-auto max-w-3xl p-4 sm:p-6">
+      <main className="mx-auto max-w-4xl p-4 sm:p-6">
         <Outlet />
       </main>
     </div>
