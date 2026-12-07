@@ -1,12 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "@/api/client";
+import type { components } from "@/api/schema";
 import { TriagePanel } from "@/components/TriagePanel";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { AgentComposer } from "@/components/AgentComposer";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Card, CardContent } from "@/components/ui/card";
 import { timeAgo } from "@/time";
+
+type Detail = components["schemas"]["AgentTicketDetail"];
+
+// Staff only: the Customer API never returns it.
+export function TicketSummary({
+  draft,
+  messages,
+}: {
+  draft: NonNullable<Detail["draft"]>;
+  messages: Detail["messages"];
+}) {
+  const replies = messages.filter((m) => m.kind === "Reply");
+  const n = replies.findIndex((m) => m.id === draft.forMessageId) + 1;
+  return (
+    <section
+      aria-label="AI summary"
+      className="rounded-lg border bg-amber-50 p-3 dark:bg-amber-950/30"
+    >
+      <h2 className="text-sm font-medium">
+        AI summary, as of Reply {n}
+        {n < replies.length && " (newer Replies since)"}
+      </h2>
+      <p className="mt-1 text-sm whitespace-pre-wrap">{draft.summary}</p>
+    </section>
+  );
+}
 
 export default function AgentTicketPage() {
   const { id } = useParams();
@@ -61,6 +88,9 @@ export default function AgentTicketPage() {
       </p>
       <AssigneePicker ticketId={Number(t.id)} assignee={t.assignee ?? null} />
       <TriagePanel ticketId={Number(t.id)} triage={t.triage} />
+      {t.draft?.summary && (
+        <TicketSummary draft={t.draft} messages={t.messages} />
+      )}
       {t.messages.map((m) => (
         <Card
           key={m.id}

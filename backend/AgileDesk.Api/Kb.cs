@@ -231,6 +231,14 @@ public static class Suggesting
     public const int MaxDraft = 5000;
     public const int MaxQuery = 2000;
     public const int MaxConversation = 6000;
+    public const int MaxSummary = 600;
+
+    // Added only for long threads; below that the first Message is the summary. Same call, no extra cost.
+    private const string SummaryRule = """
+
+        Also add "summary" to the JSON object: a plain-text recap for the support staff, at most 600 characters,
+        using only facts from the <ticket> thread (what the Customer wants, what was tried, what is still open).
+        """;
 
     private const string System = SystemMarker + """
 
@@ -244,7 +252,7 @@ public static class Suggesting
 
     // Anything but a JSON object with a non-empty draft is a failed attempt (null).
     // Cite numbers outside 1..articleCount are ignored.
-    public static (string Draft, List<int> Cited)? Parse(string? text, int articleCount)
+    public static (string Draft, List<int> Cited, string? Summary)? Parse(string? text, int articleCount)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         text = text.Trim();
@@ -264,12 +272,16 @@ public static class Suggesting
                     if (n.ValueKind == global::System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var i)
                         && i >= 1 && i <= articleCount && !cited.Contains(i))
                         cited.Add(i);
-            return (draft, cited);
+            var summary = root.TryGetProperty("summary", out var s) && s.ValueKind == global::System.Text.Json.JsonValueKind.String
+                ? s.GetString()?.Trim() : null;
+            if (summary?.Length > MaxSummary) summary = summary[..MaxSummary];
+            return (draft, cited, string.IsNullOrEmpty(summary) ? null : summary);
         }
         catch (global::System.Text.Json.JsonException) { return null; }
     }
 
-    public static List<ChatMessage> Prompt(string subject, IEnumerable<(bool FromCustomer, string Body)> conversation, IEnumerable<(string Title, string Text)> chunks)
+    public static List<ChatMessage> Prompt(string subject, IEnumerable<(bool FromCustomer, string Body)> conversation, IEnumerable<(string Title, string Text)> chunks,
+        bool summarize = false)
     {
         var sb = new StringBuilder();
         var n = 0;
@@ -281,6 +293,6 @@ public static class Suggesting
         for (var i = lines.Count - 1; i >= 0 && thread.Length + lines[i].Length < MaxConversation; i--)
             thread.Insert(0, lines[i] + "\n\n");
         sb.Append($"<ticket>\nSubject: {Prompting.Escape(subject)}\n\n{thread.ToString().TrimEnd()}\n</ticket>");
-        return [new(ChatRole.System, System), new(ChatRole.User, sb.ToString())];
+        return [new(ChatRole.System, summarize ? System + SummaryRule : System), new(ChatRole.User, sb.ToString())];
     }
 }

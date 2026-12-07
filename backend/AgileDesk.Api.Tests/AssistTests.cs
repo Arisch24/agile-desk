@@ -158,6 +158,30 @@ public class AssistTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Only_long_threads_get_a_summary_which_staff_see_and_Customers_never()
+    {
+        using var host = Host(("Assist:SummaryMinReplies", "2"));
+        var admin = await Admin(host);
+        await Article(admin);
+        var recap = "recap-" + new string('x', 700);
+        var (customer, id, subject) = await Raise(host, n => $$"""{"draft": "D{{n}}", "cited": [], "summary": "{{recap}}"}""");
+
+        var first = await Draft(admin, id);
+        Assert.Null(first.Summary); // one Reply: not asked for, so ignored even if the model volunteers it
+
+        (await customer.PostAsJsonAsync($"/api/tickets/{id}/messages", new { body = "Still waiting" })).EnsureSuccessStatusCode();
+        var second = await Draft(admin, id, d => d.ForMessageId > first.ForMessageId);
+
+        Assert.Equal(recap[..600], second.Summary);
+        Assert.DoesNotContain("recap-", await customer.GetStringAsync($"/api/tickets/{id}"));
+        List<string> systems;
+        lock (factory.Llm.Prompts)
+            systems = factory.Llm.Prompts.Where(p => p[0].Text.Contains(Suggesting.SystemMarker) && p.Last().Text.Contains(subject)).Select(p => p[0].Text).ToList();
+        Assert.DoesNotContain("\"summary\"", systems[0]);
+        Assert.Contains("\"summary\"", systems[1]);
+    }
+
+    [Fact]
     public async Task Demo_Customers_share_one_daily_pool()
     {
         using var host = Host(("Limits:DemoAssistsPerDay", "1"));

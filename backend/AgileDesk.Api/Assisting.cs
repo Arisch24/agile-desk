@@ -19,14 +19,16 @@ public class TicketDraft
     public string? Body { get; set; }
     public string SourcesJson { get; set; } = "[]";
     public string? Reason { get; set; }
+    public string? Summary { get; set; } // recap of the thread, long threads only
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-public record DraftDto(DraftStatus Status, string? Body, List<KbSource> Sources, string? Reason, int ForMessageId, DateTimeOffset CreatedAt);
+public record DraftDto(DraftStatus Status, string? Body, List<KbSource> Sources, string? Reason, int ForMessageId, DateTimeOffset CreatedAt,
+    string? Summary = null);
 
 public record ThreadMessage(int Id, bool FromCustomer, string Body);
 
-public record DraftResult(DraftStatus Status, string? Body, List<KbSource> Sources, string? Reason = null);
+public record DraftResult(DraftStatus Status, string? Body, List<KbSource> Sources, string? Reason = null, string? Summary = null);
 
 public static class Drafting
 {
@@ -55,14 +57,15 @@ public static class Drafting
 
         if (!await budget.TryTake(db, "Suggested Replies", ct, ceiling)) return skipped;
         cts.CancelAfter(timeout);
+        var summarize = thread.Count >= config.GetValue("Assist:SummaryMinReplies", 4);
         var response = await chat.GetResponseAsync(
-            Suggesting.Prompt(subject, thread.Select(m => (m.FromCustomer, m.Body)), hits.Select(h => (h.Title, h.Text))),
+            Suggesting.Prompt(subject, thread.Select(m => (m.FromCustomer, m.Body)), hits.Select(h => (h.Title, h.Text)), summarize),
             new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, cts.Token);
         var parsed = Suggesting.Parse(response.Text, hits.Count) ?? throw new InvalidOperationException("Unusable draft.");
         // Sources are only the Articles the draft says it used, not everything that was retrieved.
         var sources = parsed.Cited.Select(n => hits[n - 1]).DistinctBy(h => h.ArticleId)
             .Select(h => new KbSource(h.ArticleId, h.Title)).ToList();
-        return new DraftResult(DraftStatus.Ready, parsed.Draft, sources);
+        return new DraftResult(DraftStatus.Ready, parsed.Draft, sources, Summary: summarize ? parsed.Summary : null);
     }
 
     // Replies only: Internal Notes never enter a prompt.
@@ -79,15 +82,15 @@ public static class Drafting
         var sources = JsonSerializer.Serialize(r.Sources);
         var now = DateTimeOffset.UtcNow;
         return db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "TicketDrafts" ("TicketId", "ForMessageId", "Status", "Body", "SourcesJson", "Reason", "CreatedAt")
-            VALUES ({ticketId}, {forMessageId}, {status}, {r.Body}, {sources}, {r.Reason}, {now})
+            INSERT INTO "TicketDrafts" ("TicketId", "ForMessageId", "Status", "Body", "SourcesJson", "Reason", "CreatedAt", "Summary")
+            VALUES ({ticketId}, {forMessageId}, {status}, {r.Body}, {sources}, {r.Reason}, {now}, {r.Summary})
             ON CONFLICT ("TicketId") DO UPDATE SET "ForMessageId" = EXCLUDED."ForMessageId", "Status" = EXCLUDED."Status",
-              "Body" = EXCLUDED."Body", "SourcesJson" = EXCLUDED."SourcesJson", "Reason" = EXCLUDED."Reason", "CreatedAt" = EXCLUDED."CreatedAt"
+              "Body" = EXCLUDED."Body", "SourcesJson" = EXCLUDED."SourcesJson", "Reason" = EXCLUDED."Reason", "CreatedAt" = EXCLUDED."CreatedAt", "Summary" = EXCLUDED."Summary"
             """, ct);
     }
 
     public static DraftDto ToDto(TicketDraft d) => new(
-        d.Status, d.Body, JsonSerializer.Deserialize<List<KbSource>>(d.SourcesJson) ?? [], d.Reason, d.ForMessageId, d.CreatedAt);
+        d.Status, d.Body, JsonSerializer.Deserialize<List<KbSource>>(d.SourcesJson) ?? [], d.Reason, d.ForMessageId, d.CreatedAt, d.Summary);
 }
 
 // Ticket Ids with a new Customer Message. Like Triage: never on the request path, one at a time.
