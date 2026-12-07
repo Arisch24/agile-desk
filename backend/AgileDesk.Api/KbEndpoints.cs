@@ -110,6 +110,12 @@ public static class KbEndpoints
           .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
+    public static int SuggestionCap(AppUser caller, IConfiguration config) =>
+        caller.IsDemo ? config.GetValue("Limits:DemoSuggestionsPerDay", 100) : config.GetValue("Limits:SuggestionsPerDay", 20);
+
+    // Demo accounts are public and a demo Admin can mint more, so they share one daily pool.
+    public static string SuggestionPool(AppUser caller) => caller.IsDemo ? "demo" : caller.Id;
+
     // Agents (and Admins) read Articles and ask for a draft. It is stored for staff, never sent.
     private static void MapAgentSide(RouteGroupBuilder api)
     {
@@ -137,9 +143,8 @@ public static class KbEndpoints
 
             // Per-user daily cap (atomic), higher for the shared demo accounts.
             var caller = (await users.GetUserAsync(principal))!;
-            var cap = caller.IsDemo ? config.GetValue("Limits:DemoSuggestionsPerDay", 100) : config.GetValue("Limits:SuggestionsPerDay", 20);
-            // Demo accounts are public and a demo Admin can mint more, so they share one daily pool.
-            if (!await AiUsage.TryTake(db, caller.IsDemo ? "demo" : caller.Id, "suggest", cap, ct))
+            var cap = SuggestionCap(caller, config);
+            if (!await AiUsage.TryTake(db, SuggestionPool(caller), "suggest", cap, ct))
                 return Results.Problem($"You've reached today's limit of {cap} suggestions.", statusCode: StatusCodes.Status429TooManyRequests);
 
             var thread = await Drafting.Thread(db, id, ct);

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { errorMessages } from "@/auth";
 import { FormErrors } from "@/components/AuthCard";
+import { Quota } from "@/components/Quota";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,6 +55,7 @@ export default function NewTicket() {
         required
       />
       <FormErrors errors={errors} />
+      <Quota noun="Tickets" />
       <Button type="submit" className="self-start" disabled={pending}>
         {pending ? "Raising…" : "Raise Ticket"}
       </Button>

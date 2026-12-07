@@ -21,10 +21,33 @@ public record TicketDetail(
     int Id, string Subject, TicketStatus Status, DateTimeOffset CreatedAt, string? AssigneeDisplayName, List<MessageDto> Messages,
     bool CanAskForHuman);
 
+public record QuotaResponse(int Limit, int Remaining);
+
 public static class TicketEndpoints
 {
     public static void MapTickets(this RouteGroupBuilder api)
     {
+        // The caller's own daily limit, counted the same way it is enforced.
+        api.MapGet("/quota", async (ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, IConfiguration config) =>
+        {
+            var caller = (await users.GetUserAsync(principal))!;
+            int limit, used;
+            if (principal.IsInRole(Roles.Customer))
+            {
+                limit = TicketCap(caller, config);
+                used = await RaisedToday(db, caller.Id);
+            }
+            else
+            {
+                limit = KbEndpoints.SuggestionCap(caller, config);
+                var pool = KbEndpoints.SuggestionPool(caller);
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                used = await db.AiUsages.Where(x => x.UserId == pool && x.Day == today && x.Purpose == "suggest")
+                    .Select(x => x.Calls).FirstOrDefaultAsync();
+            }
+            return new QuotaResponse(limit, Math.Max(0, limit - used));
+        }).RequireAuthorization();
+
         // Only Customers raise Tickets; an Agent gets 403 and anonymous gets 401.
         var tickets = api.MapGroup("/tickets").RequireAuthorization(Policies.Customer);
 
@@ -36,10 +59,8 @@ public static class TicketEndpoints
             var customer = (await users.GetUserAsync(principal))!;
             var customerId = customer.Id;
 
-            // The shared demo Customer gets a higher cap: every visitor uses the same account.
-            var cap = customer.IsDemo ? config.GetValue("Limits:DemoTicketsPerDay", 20) : config.GetValue("Limits:TicketsPerDay", 10);
-            var midnight = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
-            if (await db.Tickets.CountAsync(t => t.CustomerId == customerId && t.CreatedAt >= midnight) >= cap)
+            var cap = TicketCap(customer, config);
+            if (await RaisedToday(db, customerId) >= cap)
                 return Results.Problem(
                     $"You've reached today's limit of {cap} Tickets. Try again tomorrow (UTC).",
                     statusCode: StatusCodes.Status429TooManyRequests);
@@ -144,4 +165,14 @@ public static class TicketEndpoints
                     .ToList(),
                 t.AssistantStoppedReason == null && t.Messages.Any(m => m.Author.IsAssistant)))
             .FirstOrDefaultAsync();
+
+    // The shared demo Customer gets a higher cap: every visitor uses the same account.
+    private static int TicketCap(AppUser customer, IConfiguration config) =>
+        customer.IsDemo ? config.GetValue("Limits:DemoTicketsPerDay", 20) : config.GetValue("Limits:TicketsPerDay", 10);
+
+    private static Task<int> RaisedToday(AppDbContext db, string customerId)
+    {
+        var midnight = new DateTimeOffset(DateTimeOffset.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
+        return db.Tickets.CountAsync(t => t.CustomerId == customerId && t.CreatedAt >= midnight);
+    }
 }

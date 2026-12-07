@@ -141,17 +141,19 @@ export default function Queue() {
           <li key={t.id}>
             <Link
               to={`/queue/${t.id}?${new URLSearchParams(keep({ status, assignee, category }))}`}
-              className="grid gap-x-4 gap-y-2 border bg-card p-3 outline-offset-2 transition-[translate,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md focus-visible:-translate-y-px focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[4rem_1fr_auto]"
+              className="grid gap-x-4 gap-y-2 border bg-card p-3 outline-offset-2 transition-[translate,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md focus-visible:-translate-y-px focus-visible:shadow-md focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-12"
             >
-              <Serial id={t.id} />
-              <div className="min-w-0">
+              <span className="sm:col-span-2 lg:col-span-1">
+                <Serial id={t.id} />
+              </span>
+              <div className="min-w-0 sm:col-span-7 lg:col-span-8">
                 <p className="truncate font-medium">{t.subject}</p>
                 <p className="text-sm text-muted-foreground tabular-nums">
                   {t.customerDisplayName} · {timeAgo(t.createdAt)} ·{" "}
                   {t.assigneeDisplayName ?? "Unassigned"}
                 </p>
               </div>
-              <div className="flex flex-col items-start gap-1 sm:items-end">
+              <div className="flex flex-col items-start gap-1 sm:col-span-3 sm:items-end">
                 <StatusBadge status={t.status} />
                 {/* Triage is staff-only, so it sits on carbon yellow. */}
                 <div className="bg-carbon p-1">
