@@ -95,5 +95,5 @@ All Articles. One shared set for the single organization.
 _Avoid_: Wiki, docs
 
 **Suggested Reply**:
-An AI draft of a Reply, written from the most relevant Articles, that an Agent must review and send. Never stored, never sent by itself.
+An AI draft of a Reply, written from the most relevant Articles when a Customer writes, and kept on the Ticket for staff. An Agent reviews and sends it; it is never sent by itself. Sending any Reply discards it.
 _Avoid_: Auto-reply, bot answer

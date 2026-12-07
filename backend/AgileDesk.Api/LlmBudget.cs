@@ -8,9 +8,11 @@ public class LlmBudget(IConfiguration config, ILogger<LlmBudget> log)
     private DateOnly _warnedDay;
 
     // Takes one of today's calls. False at the cap: the caller degrades (Triage/embedding wait, suggestions 429).
-    public async Task<bool> TryTake(AppDbContext db, string purpose, CancellationToken ct)
+    // `ceiling` stops background work earlier than the hard cap.
+    public async Task<bool> TryTake(AppDbContext db, string purpose, CancellationToken ct, int? ceiling = null)
     {
         var cap = config.GetValue("Llm:DailyCallCap", 200);
+        if (ceiling is { } c) cap = Math.Min(cap, c);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         // One atomic statement: insert today's row, or add 1 while still under the cap.
         var taken = cap > 0 && await db.Database.ExecuteSqlInterpolatedAsync($"""

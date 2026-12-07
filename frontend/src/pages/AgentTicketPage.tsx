@@ -86,7 +86,13 @@ export default function AgentTicketPage() {
           </CardContent>
         </Card>
       ))}
-      <AgentComposer ticketId={Number(t.id)} />
+      <AgentComposer
+        ticketId={Number(t.id)}
+        draft={t.draft}
+        latestCustomerMessageId={Number(
+          t.messages.findLast((m) => m.authorIsCustomer)?.id
+        )}
+      />
     </div>
   );
 }

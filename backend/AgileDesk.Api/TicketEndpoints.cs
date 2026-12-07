@@ -28,14 +28,14 @@ public static class TicketEndpoints
 
         tickets.MapPost("/", async (
             CreateTicketRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db,
-            TriageQueue triage, TicketNotifier live, IConfiguration config) =>
+            TriageQueue triage, AssistQueue assist, TicketNotifier live, IConfiguration config) =>
         {
             var now = DateTimeOffset.UtcNow;
             var customer = (await users.GetUserAsync(principal))!;
             var customerId = customer.Id;
 
             // The shared demo Customer gets a higher cap: every visitor uses the same account.
-            var cap = customer.IsDemo ? config.GetValue("Limits:DemoTicketsPerDay", 50) : config.GetValue("Limits:TicketsPerDay", 10);
+            var cap = customer.IsDemo ? config.GetValue("Limits:DemoTicketsPerDay", 20) : config.GetValue("Limits:TicketsPerDay", 10);
             var midnight = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
             if (await db.Tickets.CountAsync(t => t.CustomerId == customerId && t.CreatedAt >= midnight) >= cap)
                 return Results.Problem(
@@ -57,6 +57,7 @@ public static class TicketEndpoints
             db.Tickets.Add(ticket);
             await db.SaveChangesAsync();
             triage.Enqueue(ticket.Id); // Triage runs in the background; the Ticket is already saved.
+            assist.Enqueue(ticket.Id);
             await live.Changed(ticket.Id, customerId);
 
             var detail = await LoadDetail(db, ticket.Id, customerId);
@@ -83,7 +84,8 @@ public static class TicketEndpoints
         }).Produces<TicketDetail>().ProducesProblem(StatusCodes.Status404NotFound);
 
         tickets.MapPost("/{id:int}/messages", async (
-            int id, PostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
+            int id, PostMessageRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live,
+            AssistQueue assist) =>
         {
             var customerId = users.GetUserId(principal)!;
             var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && t.CustomerId == customerId);
@@ -95,9 +97,11 @@ public static class TicketEndpoints
                 AuthorId = customerId, Body = req.Body.Trim(), Kind = MessageKind.Reply, CreatedAt = DateTimeOffset.UtcNow,
             });
             await db.SaveChangesAsync();
+            assist.Enqueue(id);
             await live.Changed(id, customerId);
             return Results.Ok(await LoadDetail(db, id, customerId));
-        }).Produces<TicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
+        }).Produces<TicketDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound)
+          .ProducesProblem(StatusCodes.Status429TooManyRequests).RequireRateLimiting("tickets");
 
         tickets.MapPost("/{id:int}/resolve", async (
             int id, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db, TicketNotifier live) =>
