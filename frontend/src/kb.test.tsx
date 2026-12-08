@@ -97,6 +97,10 @@ test("Delete is only offered when the server says canDelete", async () => {
 
   expect(await screen.findByText("A2")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+  // Anyone on this page can open an Article to read it.
+  expect(screen.getByRole("link", { name: "A2" }).getAttribute("href")).toBe(
+    "/kb/2"
+  );
 });
 
 test("ticking Public posts the Article as Public", async () => {

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api } from "@/api/client";
 import { AdminHeading } from "@/components/AdminHeading";
 import { errorMessages } from "@/auth";
@@ -91,7 +92,12 @@ export default function KnowledgeBase() {
           <Card key={a.id}>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium wrap-anywhere">{a.title}</p>
+                <Link
+                  to={`/kb/${a.id}`}
+                  className="font-medium wrap-anywhere underline"
+                >
+                  {a.title}
+                </Link>
                 {a.error && (
                   <p className="text-sm text-destructive">{a.error}</p>
                 )}
