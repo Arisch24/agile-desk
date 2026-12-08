@@ -240,7 +240,7 @@ public static class Suggesting
 
         This draft may be sent to the Customer directly. Answer only from the <article> blocks, never promise refunds,
         dates or outcomes they don't state, and never mention internal processes.
-        Also add to the JSON object: "answerable": true only if the articles fully answer the Customer, otherwise false;
+        Also add to the JSON object: "answerable": true only if your draft answers every question the Customer asked from the articles, otherwise false;
         "wantsHuman": true if the Customer asks for a person or is unhappy with automated answers.
         """;
 
@@ -254,6 +254,7 @@ public static class Suggesting
     private const string System = SystemMarker + """
 
         Use only facts stated in the <article> blocks. If they don't cover the question, say so politely and ask the Customer for what is missing.
+        Answer every question the Customer asked, using every <article> block that helps, not only the closest one.
         The draft is plain text only: no Markdown, no headings, at most 1200 characters. Never promise refunds, dates or outcomes the Articles don't state.
         Reply with ONLY a JSON object, no prose, no code fences: {"draft": "...", "cited": [1, 3]}
         "cited" lists the n of every <article> whose facts the draft actually uses; use [] if it uses none.
